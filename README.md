@@ -19,6 +19,36 @@ uv run --no-project python --version
 
 Development tooling for the React interface uses Node.js and npm.
 
+## Start frontend and backend together
+
+From the repository root (`Socractic-agent-`), install dependencies once:
+
+```powershell
+uv sync --locked
+npm.cmd --prefix frontend ci
+```
+
+Configure the root `.env` using `.env.example`. Keep your Gemini key there for
+live tutoring, or set `TUTOR_MODE=scripted` for practice without credentials.
+
+Start both development servers with one command:
+
+```powershell
+npm.cmd run dev
+```
+
+Open **http://127.0.0.1:5173**. React updates as you edit it, and FastAPI reloads
+backend Python changes on port 8000. Vite forwards `/api`, `/ready`, and `/health`
+requests to FastAPI. Press **Ctrl+C** to stop both servers. `npm.cmd start` is an
+alias for the same development launcher. If either port is already occupied,
+stop the earlier server before starting this command. No root npm install is
+needed; the launcher uses Node's built-in modules.
+
+The launcher loads `.env` when it exists and preserves the configured tutor
+mode. Without a live API key, the chat reports setup needed until you configure
+the key or choose scripted mode. For a separate backend address, the optional
+frontend `VITE_API_BASE_URL` setting still overrides the local proxy.
+
 ## Chat API contract
 
 **`POST /api/chat`** accepts JSON containing the transcript in chronological order, ending with the new student message. The browser holds session history and clears it when the student selects **New Chat**. Supported roles are `user` and `assistant`.

@@ -2,11 +2,18 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig, searchForWorkspaceRoot } from 'vite';
 import react from '@vitejs/plugin-react';
 
+const backendProxy = {
+  '/api': 'http://127.0.0.1:8000',
+  '/ready': 'http://127.0.0.1:8000',
+  '/health': 'http://127.0.0.1:8000',
+};
+
 export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
     strictPort: true,
+    proxy: backendProxy,
     fs: {
       allow: [
         searchForWorkspaceRoot(process.cwd()),
@@ -17,8 +24,6 @@ export default defineConfig({
   preview: {
     port: 5173,
     strictPort: true,
-    proxy: {
-      '/api': 'http://127.0.0.1:8000',
-    },
+    proxy: backendProxy,
   },
 });

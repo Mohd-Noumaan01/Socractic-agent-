@@ -17,7 +17,18 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000). FastAPI serves the built Re
 
 ## Develop with Vite
 
-Start the backend with the same FastAPI command. From the repository root in a second terminal, start Vite.
+From the repository root, start Vite and the backend together:
+
+```powershell
+npm.cmd run dev
+```
+
+Open **http://127.0.0.1:5173**. The launcher loads the root `.env` for the backend
+and stops both servers with Ctrl+C. Install Python dependencies with
+`uv sync --locked` and frontend dependencies with `npm.cmd --prefix frontend ci`
+once before the first launch. The root launcher needs no npm dependencies.
+
+To run only Vite while starting the backend separately:
 
 ```powershell
 cd frontend
@@ -25,7 +36,7 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173). The Vite dev server connects to `http://127.0.0.1:8000` by default. The built app connects to the same address that serves the chat. To override either default, copy `.env.example` to `.env.local` and set `VITE_API_BASE_URL`. Restart Vite or rebuild after changing it. A backend on another host must allow the frontend origin for CORS.
+Open [http://localhost:5173](http://localhost:5173). Vite proxies `/api`, `/ready`, and `/health` to `http://127.0.0.1:8000` by default. The built app connects to the same address that serves the chat. To override either default, copy the frontend `.env.example` to `.env.local` and set `VITE_API_BASE_URL`. Restart Vite or rebuild after changing it. A backend on another host must allow the frontend origin for CORS.
 
 When working without the backend, set `VITE_CHAT_MODE=mock` in `.env.local` and restart Vite. The interface shows **Mock mode** and uses the [shared demo fixture](../demo/range-conversation.json). Remove that setting to use the backend again.
 
