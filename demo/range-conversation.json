@@ -1,0 +1,33 @@
+{
+  "messages": [
+    {
+      "role": "user",
+      "content": "Why does range(1, 5) stop at 4?"
+    },
+    {
+      "role": "assistant",
+      "content": "What numbers do you get if you list the values from range(1, 5)?"
+    },
+    {
+      "role": "user",
+      "content": "I'm stuck."
+    },
+    {
+      "role": "assistant",
+      "content": "Start at 1 and add 1 each time. What number do you reach just before 5?"
+    },
+    {
+      "role": "user",
+      "content": "4. So 5 is excluded?"
+    },
+    {
+      "role": "assistant",
+      "content": "Exactly. range() excludes the stop value. To include 5, use range(1, 6)."
+    }
+  ],
+  "incorrectAnswer": {
+    "student": "It includes 5.",
+    "expectedBehavior": "Prompt the student to trace the values before explaining the stop argument.",
+    "exampleReply": "Let's list the values one by one. After 1, 2, 3, and 4, what do you think Python does when it reaches the stop value?"
+  }
+}
