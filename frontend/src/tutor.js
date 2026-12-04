@@ -3,8 +3,8 @@ import { getReadiness, postChat } from './api.js';
 export { TutorRequestError } from './api.js';
 
 export const isMock = import.meta.env.VITE_CHAT_MODE === 'mock';
-const defaultApiBaseUrl = import.meta.env.DEV ? 'http://127.0.0.1:8000' : '';
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL?.trim() || defaultApiBaseUrl).replace(/\/+$/, '');
+// Vite proxies local requests; a production build uses its serving backend.
+const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL?.trim() || '').replace(/\/+$/, '');
 
 export function requestReadiness(signal) {
   return getReadiness(apiBaseUrl, signal);

@@ -1,0 +1,110 @@
+Edit the attached infographic to accurately describe the user's actual implemented GitHub project. Use case: infographic-diagram / text-localization. Image 1 is the EDIT TARGET. Preserve the appealing navy/purple/cyan palette, cute robot with graduation cap, clean white rounded panels, illustrated icons, colorful headers and overall polished educational poster aesthetic. Rebuild the text and diagrams completely using ONLY the verified content below. Landscape 3:2, high resolution, crisp readable typography. Prioritize clear text, spacious panels and accurate arrows over excessive decoration. Keep all text within margins. No old content from the generic poster may linger.
+
+HEADER exact:
+"Python Socratic Tutor"
+Subtitle: "Project Guide • React + FastAPI + Gemini"
+Goal box: "Help Python beginners reason through questions, hints and code tracing."
+
+Arrange a clear grid inspired by the original: left column purpose and sample conversation; large center architecture and implementation table; right column workflow and demo checks; bottom strip stack, folder structure, team.
+
+LEFT PANEL title "Teaching Approach"
+Short bullets:
+"Ask one guiding question first"
+"Give one concrete hint when stuck"
+"Use tracing questions for mistakes"
+"Confirm correct reasoning"
+"Starter exercise: range(1, 5)"
+
+LEFT LOWER PANEL title "Demo Conversation"
+Six alternating short bubbles, verbatim:
+Student: "Why does range(1, 5) stop at 4?"
+Tutor: "What numbers do you get if you list the values from range(1, 5)?"
+Student: "I'm stuck."
+Tutor: "Start at 1 and add 1 each time. What number do you reach just before 5?"
+Student: "4. So 5 is excluded?"
+Tutor: "Exactly. range() excludes the stop value. To include 5, use range(1, 6)."
+Make bubble typography readable, allow space.
+
+CENTER UPPER title "Actual Architecture"
+Student icon bidirectional arrow React frontend.
+React box labels:
+"React + Vite"
+"Chat UI • Send • Retry • New Chat"
+"Conversation held in browser memory"
+React to FastAPI request arrow label "POST /api/chat {messages: [...]}"
+FastAPI to React response arrow label "{reply: ...}"
+FastAPI box:
+"Python 3.12 + FastAPI"
+"Pydantic validates full transcript"
+FastAPI connects to two ALTERNATIVE tutor modes:
+"Live: GeminiTutor → Gemini API"
+"Scripted: ScriptedTutor → demo JSON"
+A small connected document:
+"docs/tutor-instructions.md"
+linked only to the live tutor for system instructions.
+Architecture footnote: "New Chat or page refresh clears history."
+Do not include any database or server session store. Frontend mock mode may be a small separate note "Optional UI-only mock mode", NOT the same as backend scripted mode.
+
+CENTER LOWER title "Implemented Components"
+Two-column table:
+"backend/app.py" | "API, validation, CORS, frontend hosting"
+"GeminiTutor.reply()" | "History + instructions → Gemini reply"
+"ScriptedTutor.reply()" | "Fixture replies without an API key"
+"requestReply()" | "React sends the conversation to the API"
+"newChat()" | "Clears chat and cancels pending reply"
+Small API status line: "200 reply • 422 invalid request • 502 provider failure • 503 missing API key"
+
+RIGHT UPPER title "Conversation Workflow"
+Flowchart with clear downward arrows:
+"Student asks a Python question"
+"React sends complete history"
+"FastAPI validates request"
+"Live Gemini OR scripted fixture"
+"Return a guiding question, hint or explanation"
+"React appends student + tutor messages"
+Arrow loops from last box back to student question to show conversation continues.
+Small error branch off API/provider steps:
+"Failure: preserve draft + history → Retry"
+Separate small note: "New Chat → clear history"
+
+RIGHT LOWER title "Four Demo Checks"
+Four rows:
+"Opening → guiding question"
+"Stuck → concrete hint"
+"Correct understanding → confirm + range(1, 6)"
+"Misconception → tracing question"
+Small note: "First three: one conversation. Misconception: a fresh conversation branch."
+Do not claim live model or browser acceptance checks have passed.
+
+BOTTOM LEFT title "Tech Stack"
+Icons with text:
+"Python 3.12"
+"FastAPI"
+"React + Vite"
+"Gemini API"
+"Pydantic"
+"uv + pytest"
+
+BOTTOM CENTER title "Repository Structure"
+Readable monospaced tree (no fake files):
+Socractic-agent-/
+  backend/
+    app.py
+    tutor.py
+    tests/
+  frontend/src/
+  demo/range-conversation.json
+  docs/
+    tutor-instructions.md
+    demo-checklist.md
+  pyproject.toml
+  uv.lock
+
+BOTTOM RIGHT title "Parallel Team Work"
+"Sayeeda — React chat & UI behavior"
+"Noumaan — FastAPI & Gemini integration"
+"Zakki — tutor instructions & demo checks"
+Small closing line: "Shared contract + fixture → build in parallel → integrate → verify"
+
+ACCURACY CONSTRAINTS:
+Remove Streamlit, SQLite, OpenAI, ML/RAG claims, score tracking, adaptive difficulty, and the imaginary five standalone tool functions. These aren't implemented in this project. No claims of persistence. No claim of executing student code. Don't print these removal instructions on the poster. The teaching domain is Python. All code spellings and case must be exact. No watermarks. Deliver one finished edited infographic.

@@ -1,0 +1,39 @@
+Edit Image 1, the full Python Socratic Tutor project infographic, according to these exact changes. Use case: infographic-diagram, targeted infographic revision. Preserve its polished white rounded panels, navy/purple/cyan headings, graduation-cap robot, readable black type, colorful icons, title, subtitle, Goal box, and landscape 3:2 proportions. Render at high resolution with clean legible text.
+
+REMOVE the entire "Teaching Approach" panel, including all its bullets, icons and heading.
+REMOVE the entire "Parallel Team Work" panel, including Sayeeda, Noumaan, Zakki, all team-role rows and the shared-contract closing line.
+Do not remove the Goal box. It must stay unchanged.
+Do not leave gaps or empty placeholders from the removed sections. Reflow the layout: expand Demo Conversation upward to occupy the full left column under the header, with larger text and more space between the six messages. Keep Actual Architecture and Implemented Components in the center, Conversation Workflow and Four Demo Checks on the right. Expand the bottom Tech Stack section to approximately the left two-thirds of the width, and put Repository Structure in the right third. Balance all panels and margins. No new panels.
+
+REPLACE the old Tech Stack icons-only panel with an expanded panel headed exactly:
+"Tech Stack & Development Environment"
+
+Use nine readable tool cards, arranged as a 3-column by 3-row grid or an equally clear compact matrix. Each card has the technology name prominently, a relevant icon, and a short role label underneath. Exact text:
+"Python 3.12" / "Backend programming language"
+"FastAPI" / "Backend API server"
+"React JS" / "Frontend chat interface"
+"Vite" / "Frontend dev server & build"
+"Gemini API" / "AI tutor responses"
+"Pydantic" / "Request data validation"
+"uv" / "Python dependencies & virtual environment"
+"pytest" / "Backend automated tests"
+"Node.js + npm" / "Frontend packages & tooling"
+
+Keep the distinction clear: FastAPI is the backend framework; React JS builds the browser frontend; Gemini is called by the backend; uv manages the Python environment. Node.js + npm are frontend development tools, not the browser runtime. This is a React project, no Streamlit or SQLite.
+
+Preserve all verified content in the remaining panels, including:
+- Architecture: Student ↔ React + Vite ↔ FastAPI; request POST /api/chat with {messages: [...]}; response {reply: ...}; Pydantic full-transcript validation; browser-memory conversation; New Chat or refresh clears history; separate Live GeminiTutor → Gemini API and Scripted ScriptedTutor → demo JSON; docs/tutor-instructions.md feeds live mode; optional UI-only mock mode.
+- Implemented Components table: backend/app.py, GeminiTutor.reply(), ScriptedTutor.reply(), requestReply(), newChat(); their original descriptions and HTTP 200/422/502/503 status line.
+- Conversation Workflow with correct arrows, continuous loop and failure preserving draft/history for Retry.
+- Four Demo Checks with original text and note. These are expected behaviors, not a claim that live checks passed.
+- Repository Structure with exact paths and spelling from Image 1. Root is "Socractic-agent-/"; backend/app.py, backend/tutor.py, backend/tests/, frontend/src/, demo/range-conversation.json, docs/tutor-instructions.md, docs/demo-checklist.md, pyproject.toml, uv.lock.
+
+Preserve the exact six Demo Conversation messages:
+Student: Why does range(1, 5) stop at 4?
+Tutor: What numbers do you get if you list the values from range(1, 5)?
+Student: I'm stuck.
+Tutor: Start at 1 and add 1 each time. What number do you reach just before 5?
+Student: 4. So 5 is excluded?
+Tutor: Exactly. range() excludes the stop value. To include 5, use range(1, 6).
+
+Do not introduce new features or change the project architecture. No teaching-approach or team-work content should remain anywhere in the finished image. No watermarks. Deliver one finished infographic.
