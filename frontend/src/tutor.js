@@ -4,8 +4,11 @@ const [starter, question, , hint, , solution] = demo.messages;
 
 export const starterQuestion = starter.content;
 export const isMock = import.meta.env.VITE_CHAT_MODE === 'mock';
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL?.trim() || 'http://127.0.0.1:8000')
+const defaultApiBaseUrl = import.meta.env.DEV ? 'http://127.0.0.1:8000' : '';
+const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL?.trim() || defaultApiBaseUrl)
   .replace(/\/+$/, '');
+
+export class TutorSetupError extends Error {}
 
 function getDemoReply(messages) {
   const message = messages.at(-1).content;
@@ -49,6 +52,9 @@ export async function requestReply(messages, signal) {
     signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]),
   });
 
+  if (response.status === 503) {
+    throw new TutorSetupError('Live tutoring needs an API key on the server. Your draft is saved.');
+  }
   if (!response.ok) {
     throw new Error('Tutor request failed.');
   }

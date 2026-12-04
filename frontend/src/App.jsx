@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { isMock, requestReply, starterQuestion } from './tutor.js';
+import { isMock, requestReply, starterQuestion, TutorSetupError } from './tutor.js';
 
 function Welcome({ disabled, onStart }) {
   return (
@@ -96,9 +96,11 @@ export default function App() {
       if (request.current !== controller) return;
       setMessages([...nextMessages, { role: 'assistant', content: reply }]);
       setDraft('');
-    } catch {
+    } catch (error) {
       if (request.current !== controller) return;
-      setError('The tutor couldn’t reply. Your draft is saved.');
+      setError(error instanceof TutorSetupError
+        ? error.message
+        : 'The tutor couldn’t reply. Your draft is saved.');
     } finally {
       if (request.current === controller) {
         request.current = null;
