@@ -16,7 +16,8 @@ DEMO = json.loads(
 
 
 @pytest.fixture
-def client():
+def client(monkeypatch):
+    monkeypatch.setenv("TUTOR_MODE", "scripted")
     with TestClient(create_app()) as test_client:
         yield test_client
 

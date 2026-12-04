@@ -1,14 +1,19 @@
-# Scripted chat backend
+# Python tutor backend
 
-Run commands from the repository root, using Python 3.12 and uv:
+Live tutoring uses the Gemini API and the shared [teaching instructions](../docs/tutor-instructions.md).
+Copy the root `.env.example` to `.env` and put your [Gemini API key](https://aistudio.google.com/apikey) in `GEMINI_API_KEY`. Keep the key in the server environment. The default model is `gemini-3.5-flash-lite`. Set `GEMINI_MODEL` to select another Gemini text model.
+
+From the repository root, using Python 3.12 and uv:
 
 ```powershell
-uv sync
-uv run fastapi dev backend/app.py
+uv sync --locked
+uv run --env-file .env fastapi dev backend/app.py
 ```
 
 The API is at `http://127.0.0.1:8000`, interactive docs at `/docs`, and health
-at `/health`. The health response reports `mode: scripted`. No API key is needed.
+at `/health`. Health reports the selected mode. A successful chat reply confirms provider access.
+
+To rehearse without credentials, set `TUTOR_MODE=scripted` in `.env` and restart. The scripted mode uses the shared demo fixture and makes no model requests.
 
 Run the checks in another terminal:
 
@@ -16,7 +21,7 @@ Run the checks in another terminal:
 uv run python -m pytest backend/tests
 ```
 
-## API and scripted behavior
+## Chat API
 
 `POST /api/chat` accepts `{"messages": [{"role": "user", "content": "..."}]}`
 and returns HTTP 200 with `{"reply": "..."}`. Send the full transcript in order,
@@ -24,15 +29,10 @@ alternating user and assistant messages, starting and ending with user. Content
 must be a nonempty string; unsupported roles, blank content, malformed JSON,
 and invalid transcripts return HTTP 422. Extra request fields are rejected.
 
-The shared `demo/range-conversation.json` supplies all four acceptance replies:
-the opening question, the stuck hint, the correct conclusion, and the tracing
-question for an incorrect answer. Limited aliases for those student messages
-are supported. Other follow-up answers receive a tracing question and are never
-automatically graded correct. This is a scripted demo for `range(1, 5)`, not a
-general tutor. Live model selection and access checks remain future work.
+In live mode, the server sends the full transcript and teaching instructions to Gemini. The tutor can guide students through their own Python questions and attempts.
+Provider errors return HTTP 502 with an error safe to show to students. Live mode without an API key returns HTTP 503.
 
-A future provider can report `TutorUnavailableError`, which the route maps to
-HTTP 502 without exposing provider details. Scripted mode does not call a model.
+In scripted mode, `demo/range-conversation.json` provides the opening question, hint, conclusion, and tracing question for the `range(1, 5)` exercise.
 
 ## Frontend handoff (Sayeeda)
 
@@ -43,7 +43,7 @@ comma-separated environment variable before starting the backend:
 
 ```powershell
 $env:FRONTEND_ORIGINS = "http://localhost:4000"
-uv run fastapi dev backend/app.py
+uv run --env-file .env fastapi dev backend/app.py
 ```
 
 Keep the transcript in React. On Send, create a candidate transcript containing
@@ -56,10 +56,7 @@ from requests belonging to an earlier chat. No backend reset endpoint is needed.
 ## Demo review (Zakki)
 
 Use the JSON fixture to review the three-turn conversation and its incorrect
-answer branch. Check that the tutor asks first, gives a hint when stuck, confirms
-the excluded stop value after the student's conclusion, and asks a tracing
-question when the student incorrectly includes 5. Instructions and live model
-evaluation can proceed independently of this deterministic backend.
+answer branch. In live mode, try answering in your own words. Check that the tutor asks first, gives a hint when stuck, confirms the excluded stop value after the student's conclusion, and asks a tracing question when the student incorrectly includes 5.
 
 ## Team workflow
 

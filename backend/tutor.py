@@ -1,15 +1,64 @@
-"""Deterministic demo replies; this module makes no model or network calls."""
+"""Model-backed and scripted implementations of the Python tutor."""
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Literal, Protocol, TypedDict
+
+import httpx
+from google.genai import Client, errors, types
 
 
-DEMO_PATH = Path(__file__).resolve().parents[1] / "demo" / "range-conversation.json"
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+DEMO_PATH = PROJECT_ROOT / "demo" / "range-conversation.json"
+INSTRUCTIONS_PATH = PROJECT_ROOT / "docs" / "tutor-instructions.md"
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
+
+
+class TutorMessage(TypedDict):
+    role: Literal["user", "assistant"]
+    content: str
+
+
+class Tutor(Protocol):
+    def reply(self, messages: Sequence[TutorMessage]) -> str: ...
 
 
 class TutorUnavailableError(Exception):
-    """A tutor provider cannot produce a reply (reserved for live mode)."""
+    """A tutor provider cannot produce a complete reply."""
+
+
+class GeminiTutor:
+    def __init__(self, client: Client, model: str = DEFAULT_MODEL) -> None:
+        self.client = client
+        self.model = model
+        self.instructions = INSTRUCTIONS_PATH.read_text(encoding="utf-8")
+
+    def reply(self, messages: Sequence[TutorMessage]) -> str:
+        try:
+            response = self.client.models.generate_content(
+                model=self.model,
+                contents=[
+                    types.Content(
+                        role="model" if message["role"] == "assistant" else "user",
+                        parts=[types.Part.from_text(text=message["content"])],
+                    )
+                    for message in messages
+                ],
+                config=types.GenerateContentConfig(
+                    system_instruction=self.instructions,
+                    max_output_tokens=1024,
+                ),
+            )
+        except (errors.APIError, httpx.TransportError) as error:
+            raise TutorUnavailableError("The model request failed.") from error
+
+        if not response.candidates or response.candidates[0].finish_reason != types.FinishReason.STOP:
+            raise TutorUnavailableError("The model returned no complete reply.")
+        reply = (response.text or "").strip()
+        if not reply:
+            raise TutorUnavailableError("The model returned an empty text reply.")
+        return reply
 
 
 def normalize(text: str) -> str:
@@ -38,7 +87,7 @@ class ScriptedTutor:
         for text in ("5 is included", "It includes 5", "1, 2, 3, 4, 5"):
             self.replies[normalize(text)] = self.tracing_question
 
-    def reply(self, messages: Sequence[Mapping[str, str]]) -> str:
+    def reply(self, messages: Sequence[TutorMessage]) -> str:
         text = normalize(messages[-1]["content"])
         if text in self.replies:
             return self.replies[text]
