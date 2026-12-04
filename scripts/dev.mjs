@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { backendEnvironment, findUv, frontendNeedsInstall, npmCli, projectPython, pythonReady, supportedNode } from './startup.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const frontend = join(root, 'frontend');
@@ -34,9 +35,9 @@ process.on('SIGINT', () => stop());
 process.on('SIGTERM', () => stop());
 if (windows) process.on('SIGBREAK', () => stop());
 
-function launch(name, command, args, cwd) {
+function launch(name, command, args, cwd, env = process.env) {
   const child = spawn(command, args, {
-    cwd, stdio: 'inherit', detached: !windows, windowsHide: true,
+    cwd, env, stdio: 'inherit', detached: !windows, windowsHide: true,
   });
   children.add(child);
   child.on('error', (error) => {
@@ -53,6 +54,24 @@ function launch(name, command, args, cwd) {
   });
 }
 
+async function prepare(name, command, args, cwd) {
+  console.log(name);
+  await new Promise((resolve, reject) => {
+    const child = spawn(command, args, { cwd, stdio: 'inherit', detached: !windows, windowsHide: true });
+    children.add(child);
+    child.once('error', (error) => {
+      children.delete(child);
+      reject(new Error(`${name} could not run: ${error.message}`));
+    });
+    child.once('exit', (code) => {
+      children.delete(child);
+      if (stopping) resolve();
+      else if (code === 0) resolve();
+      else reject(new Error(`${name} failed. Fix the error above, then run npm start again.`));
+    });
+  });
+}
+
 async function checkPort(port) {
   await new Promise((resolve, reject) => {
     const server = createServer();
@@ -64,24 +83,41 @@ async function checkPort(port) {
 }
 
 async function main() {
-  if (!existsSync(vite)) {
-    throw new Error('Install frontend dependencies first: npm.cmd --prefix frontend ci');
-  }
+  if (!supportedNode()) throw new Error('Use Node.js 22.12 or newer, then run npm start.');
+  if (process.argv.slice(2).some((arg) => arg !== '--scripted')) throw new Error('Supported option: npm start -- --scripted');
   await checkPort(8000);
   await checkPort(5173);
   if (stopping) return;
 
-  const backendArgs = ['run'];
-  if (existsSync(join(root, '.env'))) backendArgs.push('--env-file', '.env');
+  const uv = findUv();
+  if (uv) await prepare('Checking Python dependencies...', uv, ['sync', '--locked'], root);
+  if (stopping) return;
+  const python = projectPython(root);
+  if (!existsSync(python) || !pythonReady(python)) {
+    if (uv) throw new Error('The Python environment could not load the required packages. Run uv sync --locked, check its errors, then try npm start again.');
+    throw new Error('Python setup is incomplete. Install uv, reopen the terminal, and run npm start. On Windows: winget install --id=astral-sh.uv -e');
+  }
+  if (!uv) console.log('Using the existing Python environment. Install uv to keep Python dependencies synced after updates.');
+  if (frontendNeedsInstall(frontend)) {
+    await prepare('Preparing frontend dependencies...', process.execPath,
+      [npmCli(), '--prefix', frontend, 'ci', '--no-audit', '--no-fund'], root);
+  }
+  if (stopping) return;
+
+  const hasEnv = existsSync(join(root, '.env'));
+  const env = backendEnvironment(hasEnv, process.env, process.argv.includes('--scripted'));
+  const backendArgs = ['-B', '-m', 'uvicorn'];
+  if (hasEnv) backendArgs.push('--env-file', '.env');
   backendArgs.push(
-    'uvicorn', 'backend.app:app', '--reload', '--reload-dir', 'backend',
+    'backend.app:app', '--reload', '--reload-dir', 'backend',
     '--host', '127.0.0.1', '--port', '8000',
   );
 
   console.log('Starting the Socratic Tutor frontend and backend.');
   console.log('Open http://127.0.0.1:5173 | API docs: http://127.0.0.1:8000/docs');
   console.log('Press Ctrl+C to stop both servers.');
-  launch('Backend', 'uv', backendArgs, root);
+  if (!hasEnv && env.TUTOR_MODE === 'scripted') console.log('No root .env found; starting scripted practice. Use .env.example to configure Gemini when ready.');
+  launch('Backend', python, backendArgs, root, env);
   if (!stopping) launch('Frontend', process.execPath, [vite, '--host', '127.0.0.1'], frontend);
 }
 

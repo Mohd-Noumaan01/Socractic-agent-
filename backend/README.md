@@ -149,3 +149,60 @@ variants used by mock and scripted modes. The original demo wording remains
 available at Medium. Hints retain their progression when a level changes.
 Tests verify level propagation using simulated Gemini responses; model adherence
 and natural-language quality still need review with the configured live model.
+
+
+## Topic context and teaching stages
+
+`POST /api/chat` now accepts optional `topic` (`loops`, `lists`, `strings`, or
+`functions`) and `assessment` fields alongside `messages` and `difficulty`:
+
+```json
+{
+  "messages": [{"role": "user", "content": "Explain this more."}],
+  "difficulty": "easy",
+  "topic": "lists"
+}
+```
+
+With a selected topic, successful responses contain `reply` and `teaching`:
+
+```json
+{
+  "reply": "Which part of a list would you like to explore?",
+  "teaching": {"topic": "lists", "stage": "introduction", "hint_count": 0}
+}
+```
+
+The optional `concept_id` is included when a known concept is recognised in the
+student's text or recent practice check. Topic context, level, stage goal, and
+validated recent check feedback are supplied separately from student text in
+Gemini's system instruction. The selected topic is a context for ambiguous
+questions, not a restriction on other Python questions. Scripted and mock replies
+also use the explicit topic instead of silently defaulting to the range lesson.
+
+Stages are rule-based guidance for the next response: first turn introduces;
+explicit stuck messages request a hint; follow-up questions clarify; an
+acknowledgement after a correct optional check confirms. Hint counts are derived
+from submitted history, so retries do not advance them. The check UI additionally
+shows an understanding_check stage while the student elects to practise. These
+labels are not an independent model-based assessment of arbitrary student prose.
+
+Legacy requests omitting topic continue returning the original reply-only shape.
+Unknown topics and invalid evidence return HTTP 422. The server keeps no shared
+mutable lesson or difficulty state between students.
+
+## Optional understanding checks
+
+- `GET /api/checks/{topic}` returns curated question IDs, concepts, prompts, and
+  choices for that topic. It does not return answer keys or grading feedback.
+- `POST /api/checks/answer` accepts `{"check_id":"lists-index","choice_id":"c"}`
+  and returns the check ID, topic, concept, selected choice, correctness, feedback,
+  and clarification/confirmation stage. Unknown IDs and choices return HTTP 422.
+- A subsequent chat may include `assessment` with the same check_id/choice_id.
+  The server recomputes the result and verifies that it belongs to the selected
+  topic; client-supplied correctness or grades are not accepted.
+
+Checks are defined in `demo/checks.json` and use deterministic grading. No model
+call is made by loading, skipping, or grading a check. They are optional practice,
+not an authenticated examination system. Mock mode bundles its own copy of the
+practice data, so its answers are not protected examination material.

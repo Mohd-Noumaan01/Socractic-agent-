@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 
 from backend.tutor import DEFAULT_MODEL, GeminiTutor, ScriptedTutor, Tutor, TutorUnavailableError
 from backend.difficulty import Difficulty
+from backend.teaching import Topic, Stage, checks, find_check, grade, public_checks, teaching_state
 
 
 Text = Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1)]
@@ -29,14 +30,36 @@ class Message(BaseModel):
     content: Text
 
 
+class CheckAnswer(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    check_id: str = Field(min_length=1, max_length=80)
+    choice_id: str = Field(min_length=1, max_length=20)
+
+    @model_validator(mode="after")
+    def valid_choice(self) -> Self:
+        grade(self.check_id, self.choice_id)
+        return self
+
+
+class TeachingState(BaseModel):
+    topic: Topic
+    stage: Stage
+    hint_count: int
+    concept_id: str | None = None
+
+
 class ChatRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     messages: list[Message] = Field(min_length=1)
     difficulty: Difficulty = "easy"
+    topic: Topic | None = None
+    assessment: CheckAnswer | None = None
 
     @model_validator(mode="after")
     def validate_transcript(self) -> Self:
+        if self.assessment and (not self.topic or find_check(self.assessment.check_id)["topic"] != self.topic):
+            raise ValueError("The check must belong to the selected topic.")
         if self.messages[-1].role != "user":
             raise ValueError("The transcript must end with the new user message.")
         for index, message in enumerate(self.messages):
@@ -48,6 +71,7 @@ class ChatRequest(BaseModel):
 
 class ChatResponse(BaseModel):
     reply: str
+    teaching: TeachingState | None = None
 
 
 def get_tutor(request: Request) -> Tutor | None:
@@ -72,6 +96,7 @@ def create_app() -> FastAPI:
                 issues.append({"code": "missing_api_key", "message": "Set GEMINI_API_KEY on the server and restart."})
             else:
                 try:
+                    checks()
                     if mode == "scripted":
                         tutor = ScriptedTutor()
                     else:
@@ -124,6 +149,7 @@ def create_app() -> FastAPI:
     @application.post(
         "/api/chat",
         response_model=ChatResponse,
+        response_model_exclude_none=True,
         responses={
             502: {"description": "The tutor could not reply; inspect the error code and retry guidance."},
             503: {"description": "Tutor configuration needs attention."},
@@ -140,9 +166,14 @@ def create_app() -> FastAPI:
                 "error": {"code": issue["code"], "retryable": False, "retry_after_seconds": 0},
             })
         try:
+            history = [message.model_dump() for message in request.messages]
+            assessment = request.assessment.model_dump() if request.assessment else None
+            state = teaching_state(history, request.topic, assessment) if request.topic else None
+            context = {"topic": request.topic, "teaching": state, "assessment": assessment} if request.topic else {}
             reply = tutor.reply(
-                [{"role": message.role, "content": message.content} for message in request.messages],
+                history,
                 difficulty=request.difficulty,
+                **context,
             )
         except TutorUnavailableError as error:
             logger.warning("Tutor request failed: %s", error.code)
@@ -154,7 +185,15 @@ def create_app() -> FastAPI:
                     "retry_after_seconds": error.retry_after_seconds,
                 }},
             )
-        return ChatResponse(reply=reply)
+        return ChatResponse(reply=reply, teaching=TeachingState(**state) if state else None)
+
+    @application.get("/api/checks/{topic}")
+    def get_checks(topic: Topic):
+        return {"checks": public_checks(topic)}
+
+    @application.post("/api/checks/answer")
+    def answer_check(answer: CheckAnswer):
+        return grade(answer.check_id, answer.choice_id)
 
     # Register the frontend after the API routes so they take precedence.
     if (FRONTEND_DIST / "index.html").is_file():

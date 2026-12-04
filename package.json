@@ -4,7 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "start": "node scripts/dev.mjs"
+    "start": "node scripts/dev.mjs",
+    "demo": "node scripts/dev.mjs --scripted",
+    "test:startup": "node --test scripts/tests/startup.test.mjs"
   },
   "engines": {
     "node": ">=22.12.0"

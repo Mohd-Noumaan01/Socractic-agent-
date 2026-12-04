@@ -56,10 +56,10 @@ async function jsonOrNull(response) {
 }
 
 export async function postChat(baseUrl, messages, signal, options = {}) {
-  const { difficulty = 'easy', ...requestOptions } = options;
+  const { difficulty = 'easy', topic = null, assessment = null, withMetadata = false, ...requestOptions } = options;
   return timedRequest(baseUrl + '/api/chat', {
     ...requestOptions, signal, method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages, difficulty }),
+    body: JSON.stringify({ messages, difficulty, ...(topic ? { topic } : {}), ...(assessment ? { assessment } : {}) }),
   }, async (response) => {
     const data = await jsonOrNull(response);
     if (!response.ok) {
@@ -80,7 +80,19 @@ export async function postChat(baseUrl, messages, signal, options = {}) {
     if (typeof data?.reply !== 'string' || !data.reply.trim()) {
       throw new TutorRequestError(messagesByCode.invalid_response, { code: 'invalid_response' });
     }
-    return data.reply;
+    return withMetadata ? data : data.reply;
+  });
+}
+
+export async function requestPractice(baseUrl, topic, answer, signal, options = {}) {
+  const url = answer ? baseUrl + '/api/checks/answer' : baseUrl + '/api/checks/' + encodeURIComponent(topic);
+  return timedRequest(url, { ...options, signal, method: answer ? 'POST' : 'GET',
+    ...(answer ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(answer) } : {}) }, async (response) => {
+    const data = await jsonOrNull(response);
+    if (!response.ok || !data) throw new TutorRequestError('The understanding check could not be loaded. Please retry.', { code: 'check_unavailable' });
+    if (answer ? (typeof data.correct !== 'boolean' || data.check_id !== answer.check_id || data.choice_id !== answer.choice_id)
+      : !Array.isArray(data.checks)) throw new TutorRequestError('The understanding check returned an unreadable result.', { code: 'invalid_response' });
+    return data;
   });
 }
 

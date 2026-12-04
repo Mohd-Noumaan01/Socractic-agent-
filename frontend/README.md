@@ -15,18 +15,21 @@ uv run --env-file .env fastapi dev backend/app.py
 
 Open [http://127.0.0.1:8000](http://127.0.0.1:8000). FastAPI serves the built React chat and the chat API from that address. Run the build again after editing the React files. On macOS or Linux, use `npm` instead of `npm.cmd`.
 
-## Develop with Vite
+## Develop with one command
 
-From the repository root, start Vite and the backend together:
+From the repository root:
 
 ```powershell
-npm.cmd run dev
+npm start
 ```
 
-Open **http://127.0.0.1:5173**. The launcher loads the root `.env` for the backend
-and stops both servers with Ctrl+C. Install Python dependencies with
-`uv sync --locked` and frontend dependencies with `npm.cmd --prefix frontend ci`
-once before the first launch. The root launcher needs no npm dependencies.
+Open **http://127.0.0.1:5173**. Use `npm.cmd start` if PowerShell blocks npm's
+script shim. The launcher prepares frontend dependencies when needed, syncs the
+Python environment when uv is available, loads the root `.env`, and starts both
+servers. Press Ctrl+C to stop them together. No production build or root npm
+install is required. `npm run dev` is an alias; `npm run demo` explicitly uses
+scripted mode without model requests. Install Node.js 22.12+ and uv once for a
+fresh clone. See the root README for environment fallback and port errors.
 
 To run only Vite while starting the backend separately:
 
@@ -140,3 +143,40 @@ discarding their messages or drafts. Topic overview text remains introductory.
 The selected level changes explanation style, not correctness or grading. Live
 Gemini receives level-specific teaching instructions; scripted and mock practice
 use deterministic wording for the same lesson.
+
+
+## Teaching, checks, and learning progress
+
+The client sends the selected `topic`, `difficulty`, and any latest optional
+check reference with each chat request. It saves the returned teaching metadata
+with the conversation and shows a stage label in Guided chat. Topic selection
+opens the corresponding overview; no exercise, check, or model call starts
+automatically. Prior chats and drafts are retained.
+
+**Check understanding** is available after at least one exchange. It opens an
+optional check panel, selects an unpassed check when available, and lets the
+student close it, answer, retry a missed check, or request another. Loading and
+grading have their own cancellation and error handling. Duplicate submits are
+blocked; a result arriving after a chat or topic change is discarded. A failed
+load or grade does not add a learning result. A close/skip does not count as an
+attempt or a pass.
+
+The **Learning progress** page shows four topics, two curated checks per topic,
+discussed concepts, checks passed, and concepts needing review. Progress is stored
+in the existing version-1 notebook as additive learning metadata. Only a graded
+answer changes check results. Passing the same check repeatedly does not inflate
+the number of unique checks passed; the latest response sets its review state.
+Recognised discussion concepts are marked using known topic-specific keywords
+and recent check context, not a claim of full language understanding. Progress
+persists when chats are deleted. Clear practice progress requires confirmation
+and preserves chats. Data remains local to the browser profile and site address.
+
+Saved chats can be renamed (up to 80 characters; blank restores the automatic
+title), searched by name or message text, and exported as Markdown. Export includes
+the topic, response level, exact messages, and a labelled unsent draft, if present.
+Code blocks expose Copy code with success and permission-failure feedback.
+
+Older notebook records lacking titles, teaching state, evidence, or progress are
+migrated in memory without discarding messages and drafts. Invalid optional
+metadata is omitted rather than trusted. Existing storage-full or blocked-storage
+warnings still apply. The app makes no cloud-sync or verified-grade claim.

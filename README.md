@@ -19,35 +19,45 @@ uv run --no-project python --version
 
 Development tooling for the React interface uses Node.js and npm.
 
-## Start frontend and backend together
+## Run with one command
 
-From the repository root (`Socractic-agent-`), install dependencies once:
-
-```powershell
-uv sync --locked
-npm.cmd --prefix frontend ci
-```
-
-Configure the root `.env` using `.env.example`. Keep your Gemini key there for
-live tutoring, or set `TUTOR_MODE=scripted` for practice without credentials.
-
-Start both development servers with one command:
+From the repository root:
 
 ```powershell
-npm.cmd run dev
+npm start
 ```
 
-Open **http://127.0.0.1:5173**. React updates as you edit it, and FastAPI reloads
-backend Python changes on port 8000. Vite forwards `/api`, `/ready`, and `/health`
-requests to FastAPI. Press **Ctrl+C** to stop both servers. `npm.cmd start` is an
-alias for the same development launcher. If either port is already occupied,
-stop the earlier server before starting this command. No root npm install is
-needed; the launcher uses Node's built-in modules.
+Open **http://127.0.0.1:5173**. Press **Ctrl+C** to stop both servers. If
+PowerShell blocks npm's script shim, use `npm.cmd start` instead.
 
-The launcher loads `.env` when it exists and preserves the configured tutor
-mode. Without a live API key, the chat reports setup needed until you configure
-the key or choose scripted mode. For a separate backend address, the optional
-frontend `VITE_API_BASE_URL` setting still overrides the local proxy.
+The launcher checks the two ports, syncs Python dependencies with `uv sync
+--locked` when uv is available, installs missing or changed frontend dependencies
+with npm ci, and starts React/Vite and FastAPI together. React updates as you edit
+it; the backend reloads Python changes. No separate frontend build or root npm
+install is needed for local development. `npm run dev` runs the same launcher.
+
+Install Node.js 22.12+ and uv once before using a fresh clone. The Python version
+is selected by the repository's `.python-version`. On Windows, the launcher also
+looks in the usual uv standalone and WinGet locations if PATH is not refreshed.
+If uv is unavailable but a working project `.venv` already exists, it can use
+that environment; install uv to sync Python dependency changes reliably.
+
+Configure the root `.env` using `.env.example` for live Gemini tutoring. The
+launcher loads that file without changing it or printing credentials. With no
+`.env`, API key, or explicit tutor mode, it starts scripted practice. To rehearse
+without model requests even when live credentials exist:
+
+```powershell
+npm run demo
+```
+
+Vite forwards `/api`, `/ready`, and `/health` to FastAPI on port 8000. API docs
+are at **http://127.0.0.1:8000/docs**. Stop earlier servers if either port is
+occupied; the launcher will report the conflict. A failed setup step stops startup
+with an actionable error. Frontend `VITE_API_BASE_URL` still overrides the proxy.
+
+Use `npm run test:startup` to check launcher setup logic. The original separate
+server and production-build commands below remain available.
 
 ## Chat API contract
 
@@ -143,3 +153,31 @@ First-time chats and older saved chats default to Easy. New Chat keeps the
 currently selected level.
 The API accepts the optional `difficulty` field with the same three lowercase
 values. Live, scripted, and mock tutors all receive the selected level.
+
+
+## Topic-aware teaching and optional checks
+
+Every new chat request includes the selected topic and response level. The tutor
+can use the topic when a student asks "explain this more". Python rules track an
+introduction, clarification, hint, or confirmation stage; the stage is shown in
+the chat and saved with it. Topic selection opens the overview without starting
+an exercise or a model request. Choose Ask about the topic to begin chatting.
+
+After a discussion, **Check understanding** opens an optional, short multiple-choice
+practice check. Close it to continue chatting without a check. There are two
+curated checks per topic. Answers are graded against the curated answer key,
+with feedback for both correct answers and concepts to revisit. These checks
+work without Gemini credentials; ordinary live chat still needs its configured key.
+
+**Learning progress** shows topics discussed, recognised concepts discussed,
+unique checks passed, and review areas. Discussion alone does not count as a
+passed check. Results and teaching state stay in this browser with your saved
+chats. The latest answer determines a check's review status. Progress is practice
+evidence, not a verified grade or a claim of topic mastery. Clearing practice
+progress keeps your saved chats.
+
+In **Saved chats**, search conversation text or names, rename a chat, and export
+it as Markdown, including any explicitly labelled unsent draft. Code blocks have
+a Copy code button; if browser clipboard access is unavailable, the app offers
+manual-copy guidance. Earlier saved chats migrate without losing their messages,
+drafts, topics, or difficulty settings. No new runtime dependency is needed.

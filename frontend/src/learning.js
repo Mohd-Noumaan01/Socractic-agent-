@@ -19,8 +19,8 @@ export function normalize(text) {
 
 const stuck = new Set(["i'm stuck", 'i am stuck', "i don't know", 'give me a hint', 'hint']);
 
-export function practiceReply(messages, difficulty = 'easy') {
-  const exercise = exercises.find(({ starter }) => normalize(starter) === normalize(messages[0].content)) || exercises[0];
+export function practiceReply(messages, difficulty = 'easy', topic = null) {
+  const exercise = exercises.find((item) => topic ? item.id === topic : normalize(item.starter) === normalize(messages[0].content)) || exercises[0];
   const responses = lessonResponses(exercise, difficulty);
   const answer = normalize(messages.at(-1).content);
   if (stuck.has(answer)) {

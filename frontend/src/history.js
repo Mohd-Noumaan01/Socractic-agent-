@@ -1,16 +1,18 @@
 import { exercises } from './learning.js';
 import { isDifficulty } from './difficulty.js';
+import { emptyLearning, restoreLearning, restoreTeaching, restoreAssessment } from './practice.js';
 
 export const HISTORY_KEY = 'socratic-tutor.history.v1';
 const topics = new Set(exercises.map(({ id }) => id));
 
 export function createChat(exerciseId = exercises[0].id, difficulty = 'easy') {
-  return { id: crypto.randomUUID(), exerciseId, difficulty, messages: [], draft: '', updatedAt: Date.now() };
+  return { id: crypto.randomUUID(), exerciseId, difficulty, title: '', teaching: null, lastAssessment: null,
+    messages: [], draft: '', updatedAt: Date.now() };
 }
 
 export function createNotebook(exerciseId, difficulty = 'easy') {
   const chat = createChat(exerciseId, difficulty);
-  return { version: 1, activeId: chat.id, conversations: [chat] };
+  return { version: 1, activeId: chat.id, conversations: [chat], learning: emptyLearning() };
 }
 
 export function hasContent(chat) {
@@ -41,7 +43,23 @@ export function deleteChat(notebook, id) {
 }
 
 export function chatTitle(chat) {
-  return (chat.messages[0]?.content || `${exercises.find(({ id }) => id === chat.exerciseId).topic} draft`).slice(0, 64);
+  return chat.title || (chat.messages[0]?.content || `${exercises.find(({ id }) => id === chat.exerciseId).topic} draft`).slice(0, 64);
+}
+
+export function renameChat(notebook, id, title) {
+  const clean = title.trim();
+  if (clean.length > 80) throw new Error('Use a name of 80 characters or fewer.');
+  return { ...notebook, conversations: notebook.conversations.map((chat) => chat.id === id ? { ...chat, title: clean } : chat) };
+}
+
+export function exportConversation(chat) {
+  const topic = exercises.find(({ id }) => id === chat.exerciseId).topic;
+  const title = chatTitle(chat).replace(/[\r\n]/g, ' ');
+  const content = [`# ${title}`, `Topic: ${topic}`, `Response level: ${chat.difficulty}`, '',
+    ...chat.messages.flatMap(({ role, content }) => [`## ${role === 'user' ? 'Student' : 'Tutor'}`, '', content, '']),
+    ...(chat.draft ? ['## Unsent draft', '', chat.draft, ''] : [])].join('\n');
+  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'conversation';
+  return { filename: `socratic-${slug}.md`, content };
 }
 
 function validChat(chat) {
@@ -69,14 +87,20 @@ export function loadNotebook(getStorage = () => window.localStorage) {
       if (!validChat(chat) || seen.has(chat.id)) continue;
       seen.add(chat.id);
       conversations.push({ id: chat.id, exerciseId: chat.exerciseId, difficulty: chat.difficulty ?? 'easy', draft: chat.draft,
+        title: typeof chat.title === 'string' ? chat.title.trim().slice(0, 80) : '',
+        teaching: restoreTeaching(chat.teaching, chat.exerciseId), lastAssessment: restoreAssessment(chat.lastAssessment, chat.exerciseId),
         updatedAt: chat.updatedAt, messages: chat.messages.map(({ role, content }) => ({ role, content })) });
     }
     const warning = conversations.length !== parsed.conversations.length
       ? 'Some saved chats could not be restored. Valid conversations are still available.' : '';
-    if (!conversations.length) return fallback(warning);
+    if (!conversations.length) {
+      const fresh = fallback(warning);
+      fresh.notebook.learning = restoreLearning(parsed.learning);
+      return fresh;
+    }
     const activeId = seen.has(parsed.activeId) ? parsed.activeId
       : [...conversations].sort((a, b) => b.updatedAt - a.updatedAt)[0].id;
-    return { notebook: { version: 1, activeId, conversations }, warning, canPersist: true };
+    return { notebook: { version: 1, activeId, conversations, learning: restoreLearning(parsed.learning) }, warning, canPersist: true };
   } catch {
     return fallback('Saved chats could not be read. You can continue, but this session will not overwrite them.', false);
   }
