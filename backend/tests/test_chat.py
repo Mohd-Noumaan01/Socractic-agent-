@@ -30,7 +30,7 @@ def test_full_demo_conversation(client):
     history = []
     for index in range(0, len(DEMO["messages"]), 2):
         history.append(DEMO["messages"][index])
-        response = client.post("/api/chat", json={"messages": history})
+        response = client.post("/api/chat", json={"messages": history, "difficulty": "medium"})
         assert response.status_code == 200
         expected = DEMO["messages"][index + 1]
         assert response.json() == {"reply": expected["content"]}
@@ -41,7 +41,7 @@ def test_incorrect_answer_gets_tracing_question(client):
     history = DEMO["messages"][:2] + [
         {"role": "user", "content": DEMO["incorrectAnswer"]["student"]}
     ]
-    response = client.post("/api/chat", json={"messages": history})
+    response = client.post("/api/chat", json={"messages": history, "difficulty": "medium"})
     assert response.status_code == 200
     assert response.json() == {"reply": DEMO["incorrectAnswer"]["exampleReply"]}
 
@@ -52,7 +52,7 @@ def test_correct_answer_after_misconception(client):
         {"role": "assistant", "content": DEMO["incorrectAnswer"]["exampleReply"]},
         DEMO["messages"][4],
     ]
-    response = client.post("/api/chat", json={"messages": history})
+    response = client.post("/api/chat", json={"messages": history, "difficulty": "medium"})
     assert response.status_code == 200
     assert response.json()["reply"] == DEMO["messages"][5]["content"]
 
@@ -116,7 +116,7 @@ def test_retry_and_new_chat_have_no_server_side_history(client):
 
 def test_tutor_failure_returns_502_and_retry_recovers(client):
     class FailingTutor:
-        def reply(self, messages):
+        def reply(self, messages, *, difficulty="easy"):
             raise TutorUnavailableError("private provider diagnostics")
 
     client.app.dependency_overrides[get_tutor] = lambda: FailingTutor()
@@ -124,7 +124,8 @@ def test_tutor_failure_returns_502_and_retry_recovers(client):
     try:
         response = client.post("/api/chat", json=payload)
         assert response.status_code == 502
-        assert response.json() == {"detail": "Tutor unavailable. Please retry."}
+        assert response.json()["detail"] == "Tutor unavailable. Please retry."
+        assert response.json()["error"]["retryable"] is True
         assert "private" not in response.text
     finally:
         client.app.dependency_overrides.clear()

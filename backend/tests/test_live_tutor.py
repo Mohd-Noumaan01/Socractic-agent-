@@ -83,7 +83,9 @@ def test_live_chat_reports_provider_failures(live_app, failure):
     with TestClient(live_app(respond)) as client:
         response = client.post("/api/chat", json={"messages": MESSAGES})
     assert response.status_code == 502
-    assert response.json() == {"detail": "Tutor unavailable. Please retry."}
+    expected = {"rate_limit": "rate_limited", "timeout": "provider_timeout", "empty": "empty_response", "incomplete": "incomplete_response"}
+    assert response.json()["error"]["code"] == expected[failure]
+    assert "private" not in response.text
 
 
 def test_missing_live_credentials_are_reported_without_using_scripted_replies(monkeypatch):

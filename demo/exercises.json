@@ -1,0 +1,67 @@
+[
+  {
+    "id": "loops",
+    "topic": "Loops",
+    "title": "The stop value in range()",
+    "code": "for number in range(1, 5):\n    print(number)",
+    "extraHints": [
+      "The second argument to range() is a stopping boundary. Does Python output that boundary, or stop before it?",
+      "Compare list(range(1, 5)) with list(range(1, 6)). Which stop value lets the list contain 5?"
+    ],
+    "trace": "Let's trace range(1, 5) one value at a time. Which values do you see when you run list(range(1, 5))?"
+  },
+  {
+    "id": "lists",
+    "topic": "Lists",
+    "title": "Find an item by index",
+    "code": "colors = ['red', 'green', 'blue']\nprint(colors[1])",
+    "starter": "Why does colors[1] give 'green' in colors = ['red', 'green', 'blue']?",
+    "question": "What index would you give the first item in a Python list?",
+    "hints": [
+      "Python starts counting list positions at zero. What index belongs to 'red'?",
+      "Label the items with indexes 0, 1, and 2. Which color is beside index 1?",
+      "Try printing colors[0] and colors[1] separately. How does the index relate to the item's position?"
+    ],
+    "correct": ["green", "the second item", "indexing starts at 0", "indexes start at 0"],
+    "solution": "Exactly. List indexes start at 0: red is at 0, green at 1, and blue at 2. Use colors[0] for red.",
+    "incorrect": ["red", "the first item", "indexing starts at 1"],
+    "misconception": "If the first item has index 0, which item has index 1?",
+    "trace": "Write each item beside its index, starting with 0. Which item matches colors[1]?"
+  },
+  {
+    "id": "strings",
+    "topic": "Strings",
+    "title": "Keep a transformed string",
+    "code": "word = 'hello'\nword.upper()\nprint(word)",
+    "starter": "Why does print(word) still show 'hello' after word = 'hello'; word.upper()?",
+    "question": "What do you expect word.upper() to return, and where does that returned value go?",
+    "hints": [
+      "upper() returns a new string. Is that new value assigned to a variable in this example?",
+      "Compare word.upper() with word = word.upper(). What does the assignment add?",
+      "Try printing word.upper() directly, then print word. Which expression produces the uppercase version?"
+    ],
+    "correct": ["word = word.upper()", "assign the result", "strings are immutable", "it returns a new string"],
+    "solution": "Exactly. Strings are immutable, and upper() returns a new string. Assign it with word = word.upper() to make print(word) show HELLO.",
+    "incorrect": ["it changes word", "word becomes HELLO", "HELLO"],
+    "misconception": "Where in the code do we assign the value returned by upper() back to word?",
+    "trace": "Look for an assignment after word.upper(). Which value is currently stored in word?"
+  },
+  {
+    "id": "functions",
+    "topic": "Functions",
+    "title": "Printing versus returning",
+    "code": "def add(a, b):\n    print(a + b)\n\nprint(add(2, 3))",
+    "starter": "Why does print(add(2, 3)) show None when add(a, b) only calls print(a + b)?",
+    "question": "What is the difference between displaying a value with print() and returning a value from a function?",
+    "hints": [
+      "Look for a return statement inside add(). Does printing a value send it back to the caller?",
+      "The inner print displays 5. The outer print displays the function's return value. What does a function return without return?",
+      "Try changing print(a + b) inside add() to return a + b. What does the outer print receive now?"
+    ],
+    "correct": ["return a + b", "use return", "it returns None", "there is no return statement", "print is not return"],
+    "solution": "Exactly. print() displays a value, but does not return it from add(). Without return, add() returns None. Use return a + b so the outer print displays 5.",
+    "incorrect": ["print returns 5", "it returns 5", "add returns 5"],
+    "misconception": "Which statement inside add() actually returns a value to its caller?",
+    "trace": "Trace the inner and outer print calls separately. Which one displays the return value of add()?"
+  }
+]

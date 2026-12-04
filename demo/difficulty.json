@@ -1,0 +1,109 @@
+{
+  "easy": {
+    "label": "Easy",
+    "description": "Plain words, short steps, and familiar comparisons.",
+    "instruction": "Use everyday words and short sentences. Assume no programming background. Avoid jargon or advanced terminology. If a Python word is necessary, explain it immediately in plain words. Give one small step or question at a time. Use familiar comparisons when helpful. Keep code short and explain what each relevant line does. Do not copy unexplained technical language from earlier replies. Stay accurate and respectful; simple language must not change the correct Python behavior.",
+    "replies": {
+      "loops": {
+        "solution": "Yes. range(1, 5) starts at 1 and stops before 5, so you get 1, 2, 3, and 4. Use range(1, 6) to include 5.",
+        "misconception": "Count the numbers one by one. If Python stops before 5, which number comes last?",
+        "hints": [
+          "Start at 1 and add 1 each time. What number do you reach just before 5?",
+          "The second number tells Python where to stop. Does it use that number, or stop just before it?",
+          "Try listing the numbers from range(1, 5), then range(1, 6). Which list has 5 in it?"
+        ],
+        "trace": "Count from 1, stopping just before 5. Which numbers did you say?"
+      },
+      "lists": {
+        "question": "Python gives each item a position number, starting with 0. What number belongs to the first color?",
+        "hints": [
+          "Start counting at 0: red is number 0. Which color comes next?",
+          "Put 0 beside red, 1 beside green, and 2 beside blue. Which color has number 1?",
+          "The number inside the square brackets chooses one item. Which color would colors[0] choose, and which would colors[1] choose?"
+        ],
+        "solution": "Yes. Python starts counting list positions at 0. Red is at 0, green is at 1, and blue is at 2. So colors[1] gives green.",
+        "misconception": "Red has position number 0. What position number does the next color have?",
+        "trace": "Write 0 under red, 1 under green, and 2 under blue. Which color does position 1 point to?"
+      },
+      "strings": {
+        "question": "upper() makes an uppercase copy of the text. Does this code save that copy anywhere?",
+        "hints": [
+          "The uppercase text is a new value. Look for an equals sign that saves it back into word.",
+          "Compare word.upper() with word = word.upper(). Which one saves the new text?",
+          "Try printing word.upper(), then printing word. Why might those two results look different?"
+        ],
+        "solution": "Yes. upper() makes new text without changing the old text in word. Use word = word.upper() to save the uppercase text. Then print(word) shows HELLO.",
+        "misconception": "The uppercase copy needs to be saved. Which line saves it back into word?",
+        "trace": "After the new text is made, does an equals sign save it? What text is still in word?"
+      },
+      "functions": {
+        "question": "print() shows a value on the screen. What do you think sends a value back to the place that called the function?",
+        "hints": [
+          "Look for the word return inside add(). Showing an answer and sending it back are different actions.",
+          "The print inside add() shows 5. The print outside add() shows what was sent back. Was anything sent back?",
+          "Try replacing print(a + b) inside add() with return a + b. What value can the outside print use now?"
+        ],
+        "solution": "Yes. print() only shows the answer. return sends the answer back. Use return a + b inside add(). Without it, the function sends back None, which means no result was provided.",
+        "misconception": "Showing 5 on the screen is different from sending 5 back. Can you find a return line inside add()?",
+        "trace": "Look at each print separately. Which one shows 5, and which one shows what the function sends back?"
+      }
+    }
+  },
+  "medium": {
+    "label": "Medium",
+    "description": "Clear explanations with useful Python terms explained as they appear.",
+    "instruction": "Assume basic familiarity with Python. Use standard Python terms, but briefly define a term the first time it matters. Explain the relevant mechanism with a small example or tracing step. Balance clear language with moderate detail. Ask the student to connect the code to the concept. Avoid unexplained advanced jargon and do not assume knowledge of implementation internals.",
+    "replies": {}
+  },
+  "difficult": {
+    "label": "Difficult",
+    "description": "Precise terms, deeper reasoning, and relevant edge cases.",
+    "instruction": "Assume the student knows core Python. Use precise technical terminology and explain language semantics, relevant edge cases, and tradeoffs when useful. Ask for a reasoned prediction, comparison, or invariant instead of only recalling a rule. Keep the answer focused rather than adding complexity for its own sake. Explain unfamiliar advanced terms if needed. Remain supportive and Socratic; a difficult level is not permission to be dismissive or to reveal every solution immediately.",
+    "replies": {
+      "loops": {
+        "question": "For a positive step, which inequality relates each yielded value to the exclusive stop bound in range(1, 5)?",
+        "hints": [
+          "Model range(1, 5) as an arithmetic progression with step 1. What predicate must each yielded integer satisfy?",
+          "For step > 0, yielded values satisfy start <= value < stop. Which integer is the last valid member here?",
+          "Compare the half-open intervals [1, 5) and [1, 6). How does changing the exclusive upper bound affect membership of 5?"
+        ],
+        "solution": "Correct. range(1, 5) represents a half-open integer sequence: 1 <= value < 5. Its stop bound is exclusive. range(1, 6) includes 5 while preserving that rule.",
+        "misconception": "If 5 were yielded, would it satisfy the positive-step invariant value < stop? Trace the boundary condition.",
+        "trace": "Derive the yielded values from the start, step, and exclusive stop predicate. Where does membership fail?"
+      },
+      "lists": {
+        "question": "How does zero-based sequence indexing map the subscript in colors[1] to an element position?",
+        "hints": [
+          "Treat the index as an offset from the first element. Which element is one position past offset zero?",
+          "For a list of length n, nonnegative valid indexes satisfy 0 <= i < n. Map each index to its element.",
+          "Compare colors[1] and colors[-2] for this three-element list. Why do they select the same element?"
+        ],
+        "solution": "Correct. List subscription uses zero-based indexing, so index 1 selects the second element, green. For this three-element list, index -2 selects that same element through negative indexing.",
+        "misconception": "Distinguish an ordinal position from a zero-based index. Which offset actually refers to the first element?",
+        "trace": "Construct the index-to-element mapping and verify the subscript against the list length."
+      },
+      "strings": {
+        "question": "What do string immutability and name binding imply about evaluating word.upper() without assignment?",
+        "hints": [
+          "Separate evaluating a method call from rebinding a name. Which operation, if any, changes what word refers to?",
+          "str.upper() returns a string value; it does not mutate the original string. Which binding receives that result here?",
+          "Compare an unassigned method call with word = word.upper(). How does the assignment affect subsequent name lookup?"
+        ],
+        "solution": "Correct. Strings are immutable, and str.upper() returns a string rather than mutating its receiver. word = word.upper() rebinds word to the returned value, so subsequent output is HELLO.",
+        "misconception": "Does str.upper() mutate its receiver, or does it return a value? Identify the statement that would rebind word.",
+        "trace": "Track the binding of word before and after the expression, distinguishing return values from assignments."
+      },
+      "functions": {
+        "question": "How do a function's side effects and return value differ when evaluating print(add(2, 3))?",
+        "hints": [
+          "Trace the call expression separately from the inner print side effect. What value does add return on its current path?",
+          "Reaching the end of a function without return produces None. Which print displays the side effect, and which displays that return value?",
+          "Replace the inner side effect with return a + b. How do the observable output and the function's composability change?"
+        ],
+        "solution": "Correct. The inner print is a side effect; it does not define add's return value. Falling through returns None implicitly. return a + b returns 5 to the caller, making the result usable in further expressions.",
+        "misconception": "Distinguish writing to standard output from returning to the caller. Which execution path supplies an explicit return value?",
+        "trace": "Evaluate the inner side effect, the implicit return, and the outer print as separate steps."
+      }
+    }
+  }
+}

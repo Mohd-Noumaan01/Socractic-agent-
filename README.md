@@ -45,3 +45,71 @@ For the next request, include the initial student question, the tutor's reply as
 - When the student says they are stuck, the tutor offers one concrete hint.
 - When the student identifies the excluded stop value, the tutor confirms it and explains how to include `5`.
 - A student who says that `5` is already included gets a tracing question.
+
+## Topic overviews
+
+The chat offers four topics: Loops, Lists, Strings, and Functions.
+Selecting a topic shows an easy-to-read overview: what it means, when to use it,
+key ideas, and a short takeaway. It does not automatically start an exercise or
+send a model request. Ask a question using the message input to begin chatting.
+Changing topics starts a fresh conversation and preserves previous chats in
+history. **New Chat** returns to the current topic's overview.
+
+After a conversation starts, **Need a hint?** remains available. The original
+scripted exercises are retained for compatibility with earlier chats and tests;
+live Gemini supports the student's own questions.
+Shared exercise content lives in `demo/exercises.json`. The original range demo
+fixture and the `POST /api/chat` messages/reply contract remain supported.
+Project-specific teaching instructions live in `tutor/`; `docs/` contains generic
+reusable templates.
+
+Run the app from the repository root:
+
+```powershell
+uv sync --locked
+npm.cmd --prefix frontend ci
+npm.cmd --prefix frontend run build
+uv run --env-file .env fastapi dev backend/app.py
+```
+
+Configure live Gemini in the root `.env`, using `.env.example` as a starting
+point. For practice without credentials, set `TUTOR_MODE=scripted`. Restart the
+backend after building the frontend or changing its configuration.
+
+Verify behavior without making live model requests:
+
+```powershell
+uv run python -m pytest backend/tests
+node --test frontend/tests/*.test.js
+```
+
+
+## Saved conversations
+
+The sidebar's **Saved chats** list restores previous topics, conversations, and
+drafts. They are saved automatically in this browser at the current site address.
+New Chat keeps the previous conversation in history; Delete asks for confirmation.
+History stays on the device rather than syncing through an account or server.
+If browser storage is unavailable, the interface displays a saving warning.
+
+
+## Connection and reliability
+
+Use **Check connection** in the chat header to check backend configuration.
+Maintainers can inspect `/ready` for setup issues and frontend build status;
+the endpoint makes no paid Gemini request and does not validate provider access.
+The chat shows actionable failure messages, keeps drafts and conversation history,
+and provides manual Retry for temporary failures, with a countdown for request
+limits. Live mode does not silently substitute demo answers.
+
+
+## Difficulty levels
+
+Choose **Easy**, **Medium**, or **Difficult** beside Topic. Easy uses plain words
+and small steps; Medium introduces Python terms with explanations; Difficult
+uses precise language and deeper reasoning. A changed level applies to the next
+tutor reply, keeps the conversation intact, and is saved with that chat.
+First-time chats and older saved chats default to Easy. New Chat keeps the
+currently selected level.
+The API accepts the optional `difficulty` field with the same three lowercase
+values. Live, scripted, and mock tutors all receive the selected level.

@@ -1,6 +1,6 @@
 # Python tutor backend
 
-Live tutoring uses the Gemini API and the shared [teaching instructions](../docs/tutor-instructions.md).
+Live tutoring uses the Gemini API and the shared [teaching instructions](../tutor/tutor-instructions.md).
 Copy the root `.env.example` to `.env` and put your [Gemini API key](https://aistudio.google.com/apikey) in `GEMINI_API_KEY`. Keep the key in the server environment. The default model is `gemini-3.5-flash-lite`. Set `GEMINI_MODEL` to select another Gemini text model.
 
 From the repository root, using Python 3.12 and uv:
@@ -64,3 +64,88 @@ Backend work is on `feature/chat-backend`. Frontend and tutor instructions can
 remain on separate branches. Keep the root README's API contract and shared demo
 fixture stable until teammates agree on a change. Commit `pyproject.toml` and
 `uv.lock` with the backend so teammates can reproduce dependencies with `uv sync`.
+
+
+## Beginner practice
+
+The interface offers loops, lists, strings, and functions, with one starter
+exercise per topic. Exercise content lives in `demo/exercises.json`; the original
+range conversation remains in `demo/range-conversation.json`.
+
+Choose a topic and start its exercise. The full opening question identifies the
+exercise, so the existing messages-only chat API is unchanged. In scripted mode,
+repeated stuck messages reveal up to three increasingly specific hints; unknown
+answers receive a tracing question rather than being marked correct. Retrying
+the same transcript returns the same hint. Live mode uses the teaching policy in
+`tutor/tutor-instructions.md` to guide Gemini; exact wording varies.
+
+
+## Reliability and readiness
+
+`GET /health` is a lightweight process check. `GET /ready` checks whether the
+selected tutor can be initialized, reports its mode and setup issues, and reports
+whether a built frontend is present. Ready returns HTTP 200; missing server
+configuration or teaching files returns HTTP 503. It never sends a model request
+and cannot verify the key's permissions, model availability, quota, or current
+provider access. The first successful chat reply verifies a real model request.
+Responses include `provider_access: not_checked` for live mode. Readiness is not
+cached and never returns credential values.
+
+In PowerShell, inspect setup without a paid model call:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/ready
+```
+
+`POST /api/chat` still returns `{ "reply": "..." }` on success. Provider failures
+retain HTTP 502 and a safe string `detail`, with additive metadata:
+
+```json
+{
+  "detail": "The tutor has reached its request limit. Wait before trying again.",
+  "error": { "code": "rate_limited", "retryable": true, "retry_after_seconds": 30 }
+}
+```
+
+Error codes distinguish timeouts, connection failures, request limits, rejected
+credentials, unavailable models, blocked responses, empty/incomplete replies,
+and unreadable responses. Setup failures use HTTP 503 with the same metadata
+shape; invalid input still uses HTTP 422. Raw provider messages are not returned
+or logged by application error handling. A 429 from Gemini becomes a 502 with
+`rate_limited` and `Retry-After: 30`; this is guidance, not a guarantee that a
+provider quota resets in 30 seconds. Persistent limits need maintainer attention.
+
+Each Send makes at most one model attempt: SDK retries remain disabled, the
+provider timeout is 15 seconds, and the browser timeout is 20 seconds. A user may
+explicitly retry transient failures. Cancelling a browser request discards its
+reply but cannot guarantee that already-started model work or usage is cancelled.
+Live mode never silently falls back to scripted replies.
+
+
+## Response difficulty
+
+`POST /api/chat` accepts an optional `difficulty`: `easy`, `medium`, or `difficult`.
+Omitting it defaults to `easy`; other values return HTTP 422 before a provider
+request. The success and error response formats are unchanged.
+
+```json
+{
+  "messages": [{"role": "user", "content": "What is a Python list?"}],
+  "difficulty": "easy"
+}
+```
+
+The current level is supplied as a trusted system instruction for each Gemini
+request, separately from student messages. Easy asks for everyday words and tiny
+steps, defining any necessary Python term immediately. Medium uses standard
+terms with explanations. Difficult encourages precise terminology, deeper
+reasoning, and relevant edge cases while remaining supportive and Socratic.
+This controls teaching style rather than changing correct Python behavior.
+It applies to the next reply without rewriting earlier messages or discarding
+the conversation. No difficulty state is shared between chats on the server.
+
+`demo/difficulty.json` supplies the teaching policies and deterministic wording
+variants used by mock and scripted modes. The original demo wording remains
+available at Medium. Hints retain their progression when a level changes.
+Tests verify level propagation using simulated Gemini responses; model adherence
+and natural-language quality still need review with the configured live model.

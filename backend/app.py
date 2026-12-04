@@ -1,21 +1,25 @@
 """Run from the repository root: uv run fastapi dev backend/app.py."""
 
 import os
+import logging
 from contextlib import ExitStack, asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal, Self
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse
 from google.genai import Client, types
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from backend.tutor import DEFAULT_MODEL, GeminiTutor, ScriptedTutor, Tutor, TutorUnavailableError
+from backend.difficulty import Difficulty
 
 
 Text = Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1)]
 FRONTEND_DIST = Path(__file__).resolve().parents[1] / "frontend" / "dist"
+logger = logging.getLogger(__name__)
 
 
 class Message(BaseModel):
@@ -29,6 +33,7 @@ class ChatRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     messages: list[Message] = Field(min_length=1)
+    difficulty: Difficulty = "easy"
 
     @model_validator(mode="after")
     def validate_transcript(self) -> Self:
@@ -52,7 +57,7 @@ def get_tutor(request: Request) -> Tutor | None:
 def create_app() -> FastAPI:
     mode = os.environ.get("TUTOR_MODE", "live").strip().lower()
     if mode not in {"live", "scripted"}:
-        raise ValueError("TUTOR_MODE must be 'live' or 'scripted'.")
+        mode = "invalid"
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     model = os.environ.get("GEMINI_MODEL", "").strip() or DEFAULT_MODEL
 
@@ -60,21 +65,31 @@ def create_app() -> FastAPI:
     async def lifespan(application: FastAPI):
         with ExitStack() as resources:
             tutor: Tutor | None = None
-            if mode == "scripted":
-                tutor = ScriptedTutor()
-            elif api_key:
-                client = resources.enter_context(
-                    Client(
-                        vertexai=False,
-                        api_key=api_key,
-                        http_options=types.HttpOptions(
-                            timeout=15000,
-                            retry_options=types.HttpRetryOptions(attempts=1),
-                        ),
-                    )
-                )
-                tutor = GeminiTutor(client, model)
+            issues = []
+            if mode == "invalid":
+                issues.append({"code": "invalid_mode", "message": "Set TUTOR_MODE to live or scripted and restart."})
+            elif mode == "live" and not api_key:
+                issues.append({"code": "missing_api_key", "message": "Set GEMINI_API_KEY on the server and restart."})
+            else:
+                try:
+                    if mode == "scripted":
+                        tutor = ScriptedTutor()
+                    else:
+                        client = resources.enter_context(Client(
+                            vertexai=False, api_key=api_key,
+                            http_options=types.HttpOptions(
+                                timeout=15000, retry_options=types.HttpRetryOptions(attempts=1),
+                            ),
+                        ))
+                        tutor = GeminiTutor(client, model)
+                except (OSError, UnicodeError, ValueError, KeyError, IndexError, TypeError):
+                    logger.error("Tutor initialization failed; check configuration and teaching files.")
+                    issues.append({
+                        "code": "setup_error",
+                        "message": "Tutor setup could not be loaded. Check the teaching files and server configuration, then restart.",
+                    })
             application.state.tutor = tutor
+            application.state.issues = issues
             yield
 
     application = FastAPI(title="Socratic Tutor API", version="0.1.0", lifespan=lifespan)
@@ -88,29 +103,57 @@ def create_app() -> FastAPI:
         allow_origins=[origin.strip() for origin in origins.split(",") if origin.strip()],
         allow_methods=["GET", "POST"],
         allow_headers=["Content-Type"],
+        expose_headers=["Retry-After"],
     )
 
     @application.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok", "mode": mode}
 
+    @application.get("/ready", responses={503: {"description": "Tutor configuration needs attention."}})
+    def readiness(request: Request):
+        ready = request.app.state.tutor is not None
+        return JSONResponse(
+            status_code=200 if ready else 503,
+            headers={"Cache-Control": "no-store"},
+            content={"ready": ready, "mode": mode, "issues": request.app.state.issues,
+                     "frontend_built": (FRONTEND_DIST / "index.html").is_file(),
+                     "provider_access": "not_checked" if mode == "live" else "not_applicable"},
+        )
+
     @application.post(
         "/api/chat",
         response_model=ChatResponse,
         responses={
-            502: {"description": "The tutor provider is unavailable; retry the request."},
-            503: {"description": "The live tutor is missing server configuration."},
+            502: {"description": "The tutor could not reply; inspect the error code and retry guidance."},
+            503: {"description": "Tutor configuration needs attention."},
         },
     )
-    def chat(request: ChatRequest, tutor: Annotated[Tutor | None, Depends(get_tutor)]) -> ChatResponse:
+    def chat(request: ChatRequest, http_request: Request,
+             tutor: Annotated[Tutor | None, Depends(get_tutor)]) -> ChatResponse | JSONResponse:
         if tutor is None:
-            raise HTTPException(status_code=503, detail="Set GEMINI_API_KEY on the server and restart.")
+            issue = next(iter(http_request.app.state.issues), {
+                "code": "setup_error", "message": "Tutor setup is unavailable.",
+            })
+            return JSONResponse(status_code=503, content={
+                "detail": issue["message"],
+                "error": {"code": issue["code"], "retryable": False, "retry_after_seconds": 0},
+            })
         try:
             reply = tutor.reply(
-                [{"role": message.role, "content": message.content} for message in request.messages]
+                [{"role": message.role, "content": message.content} for message in request.messages],
+                difficulty=request.difficulty,
             )
         except TutorUnavailableError as error:
-            raise HTTPException(status_code=502, detail="Tutor unavailable. Please retry.") from error
+            logger.warning("Tutor request failed: %s", error.code)
+            return JSONResponse(
+                status_code=502,
+                headers={"Retry-After": str(error.retry_after_seconds)} if error.retry_after_seconds else None,
+                content={"detail": error.public_message, "error": {
+                    "code": error.code, "retryable": error.retryable,
+                    "retry_after_seconds": error.retry_after_seconds,
+                }},
+            )
         return ChatResponse(reply=reply)
 
     # Register the frontend after the API routes so they take precedence.
