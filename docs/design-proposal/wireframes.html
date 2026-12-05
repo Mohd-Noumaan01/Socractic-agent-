@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Socratic Tutor · Design concept wireframes</title>
+<style>
+:root{font:16px/1.5 system-ui,sans-serif;color:#1c2227;background:#e8ebea}
+*{box-sizing:border-box}
+body{margin:0}
+main{width:min(1540px,100%);padding:clamp(16px,4vw,64px);margin:auto}
+h1,h2,h3,h4,p,figure{margin:0}
+h1{font-size:clamp(2rem,4.5vw,3.7rem);line-height:1.1;letter-spacing:-.035em}
+h2{font-size:clamp(1.4rem,2.8vw,2.3rem);line-height:1.15;letter-spacing:-.02em}
+p{max-width:70ch}
+.intro{color:#47544f;margin:12px 0 20px}
+.jump{display:flex;flex-wrap:wrap;gap:10px}
+.jump a{color:#174f40;border:1px solid #667a71;border-radius:6px;padding:8px 12px;min-height:44px;display:flex;align-items:center;text-underline-offset:.2em}
+.jump a:focus-visible{outline:3px solid #124c3d;outline-offset:3px}
+.concept{margin-top:44px;border-top:1px solid #9ca9a3;padding-top:24px;scroll-margin-top:16px}
+.description p{margin:6px 0 16px;color:#47544f}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+figcaption{font-weight:700;margin-bottom:8px}
+.screen{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;overflow:hidden;min-width:0;font-size:.84rem;min-height:590px}
+.seminar{--bg:#181b22;--panel:#222833;--code:#131820;--ink:#f0f3f6;--muted:#aab5c4;--line:#69788b;--accent:#a5e5ce;--on:#153027}
+.notebook{--bg:#f3f1ea;--panel:#fffdf7;--code:#e9ede6;--ink:#242b29;--muted:#52625c;--line:#a0ada3;--accent:#205e50;--on:#fffdf7}
+.studio{--bg:#141b2a;--panel:#202a3f;--code:#111827;--ink:#edf1fa;--muted:#b6c3d9;--line:#4b5c78;--accent:#bccbff;--on:#172442}
+.appbar,.topnav,.session-head,.studio-foot,.topiclinks{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.appbar{justify-content:space-between;border-bottom:1px solid var(--line);padding:12px;color:var(--ink)}
+.appbar strong,.barlabel{white-space:normal}
+.barlabel,.support,.placeholder,.studio-foot,.topnav,.session-head,.recent-rail,.prompt-example span,.lesson-list span{color:var(--muted)}
+.mark,.support{color:var(--accent)}
+.badge{display:inline-block;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:2px 6px;font-size:.74rem;font-weight:600}
+.shell{display:grid;grid-template-columns:minmax(104px,19%) minmax(0,1fr)}
+.rail{padding:14px 9px;background:var(--panel);border-right:1px solid var(--line)}
+.nav{display:grid;gap:9px;margin-top:12px}
+.recent-rail{border-top:1px solid var(--line);margin-top:16px;padding-top:10px}
+.recent-rail p{margin-top:5px}
+.stage{padding:15px;min-width:0}
+h3{font-size:1.37rem;line-height:1.2;letter-spacing:-.02em;margin-bottom:14px}
+h4{font-size:.94rem;margin-bottom:8px}
+.ask-grid,.chat-grid,.book{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:12px;align-items:start}
+.compose,.reference,.pageleaf,.prompt-example{padding:11px;background:var(--panel);border:1px solid var(--line);border-radius:7px;min-width:0}
+.compose{margin-top:8px}
+.placeholder{margin:6px 0 12px}
+.control{display:inline-block;border:1px solid var(--line);border-radius:5px;padding:3px 7px;font-size:.75rem}
+.primary{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:700}
+.controls{display:flex;flex-wrap:wrap;gap:5px}
+.reference p,.pageleaf p,.support{margin:7px 0}
+pre{margin:0;border-radius:5px;background:var(--code);padding:8px;overflow:auto;max-width:100%}
+code{font-family:Consolas,monospace}
+code b{color:var(--accent)}
+code em{color:var(--ink);font-style:normal}
+.shelf{padding:12px 0;margin-top:12px;border-top:1px solid var(--line)}
+.topiclinks{gap:6px 15px;color:var(--accent)}
+.turn{padding:6px 8px;margin-bottom:8px;overflow-wrap:anywhere;border-left:2px solid var(--line)}
+.turn.tutor{border-color:var(--accent)}
+.turn.hint{background:var(--panel)}
+.turn p{margin-top:3px}
+.topnav{padding:8px 12px;border-bottom:1px solid var(--line);font-size:.74rem}
+.topnav.two{padding-inline:0;border:0}
+.book{grid-template-columns:repeat(2,minmax(0,1fr))}
+.lesson-list{margin:0;padding-left:20px}
+.lesson-list li{padding:5px 3px;border-bottom:1px solid var(--line)}
+.lesson-list span{display:block}
+.lesson-margin{border-left:1px solid var(--line);padding-left:10px;min-width:0}
+.notebook .compose{background:var(--panel)}
+.studio-body{display:grid;padding:14px;min-height:510px}
+.center{max-width:440px;width:100%;margin:auto}
+.session{align-self:start;margin-top:10px}
+.session .turn{border-left:0;border-bottom:1px solid var(--line);padding:6px 0}
+.session .turn.hint{padding-inline:8px}
+.prompt-example{margin-top:10px}
+.prompt-example span{display:block}
+.studio-foot{align-self:end;border-top:1px solid var(--line);padding-top:8px;gap:16px}
+.session-head{justify-content:space-between;align-self:start}
+@media(max-width:1150px){.pair{grid-template-columns:1fr}}
+@media(max-width:620px){.screen{min-height:auto}.shell,.ask-grid,.chat-grid,.book{grid-template-columns:minmax(0,1fr)}.rail{border-right:0;border-bottom:1px solid var(--line)}.nav{display:flex;flex-wrap:wrap}.recent-rail{display:none}.lesson-margin{border:0;padding-left:0}.stage{padding:12px}.studio-body{min-height:0}.studio-foot{margin-top:16px}}
+@media print{main{padding:0}.concept{break-before:page}.pair{display:block}.screen{break-inside:avoid;margin-bottom:12px;min-height:0}.screen{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style>
+</head>
+<body><main>
+<h1>Socratic Tutor wireframes</h1>
+<p class="intro">Three directions for the Dashboard and Guided Chat. The controls depict proposed placement and appearance. Use the same Loops exercise to compare where each design puts the learning material and conversation.</p>
+<nav class="jump" aria-label="Design concepts"><a href="#seminar">A · Code Seminar</a><a href="#notebook">B · Lesson Notebook</a><a href="#studio">C · Conversation Studio</a></nav>
+<section id="seminar" class="concept"><div class="description"><h2>A · Code Seminar</h2><p>Recommended. Ask a question in the main column and keep the current example or topic guide at hand.</p></div><div class="pair"><figure><figcaption>Dashboard</figcaption><div class="screen seminar"><div class="appbar"><strong><span class="mark">◉</span> Socratic Tutor</strong><span class="barlabel">Dashboard</span><span class="badge">Scripted practice</span></div><div class="shell"><aside class="rail"><strong>Workspace</strong><div class="nav"><span>Dashboard</span><span>Guided chat</span><span>Topics</span><span>Saved chats</span><span>Settings</span><span>Help</span></div><div class="recent-rail"><span>Recent</span><p>Why does range stop at 4?</p></div></aside><div class="stage"><h3>Learn Python by thinking it through</h3><div class="ask-grid"><div class="compose"><strong>Ask a Python question</strong><p class="placeholder">Paste a snippet or tell the tutor what you expected.</p><div class="controls"><span class="control ">Topic: Loops</span><span class="control ">Style: Easy</span><span class="control primary">Send</span></div></div><div class="reference"><h4>Try a short Python example</h4><pre><code><b>for</b> n <b>in</b> range(<em>1</em>, <em>5</em>):
+    print(n)</code></pre><p>Which values will Python print?</p><span class="control ">Try the Loops starter</span></div></div><div class="shelf"><h4>Python topics</h4><div class="topiclinks"><span>Loops</span><span>Lists</span><span>Strings</span><span>Functions</span></div></div><div class="shelf"><h4>Recent conversations</h4><p>Why does <code>range(1, 5)</code> stop at 4?</p></div></div></div></div></figure><figure><figcaption>Guided chat</figcaption><div class="screen seminar"><div class="appbar"><strong><span class="mark">◉</span> Socratic Tutor</strong><span class="barlabel">Guided chat</span><span class="badge">Scripted practice</span></div><div class="shell"><aside class="rail"><strong>Workspace</strong><div class="nav"><span>Dashboard</span><span>Guided chat</span><span>Topics</span><span>Saved chats</span><span>Settings</span><span>Help</span></div><div class="recent-rail"><span>Recent</span><p>Why does range stop at 4?</p></div></aside><div class="stage"><h3>Loops</h3><div class="chat-grid"><div class="dialogue"><div class="turn"><strong>You</strong><p>Why does <code>range(1, 5)</code> stop at 4?</p></div><div class="turn tutor"><strong>Socratic tutor</strong><p>What numbers do you get if you list the values from <code>range(1, 5)</code>?</p></div><div class="turn"><strong>You</strong><p>I’m stuck.</p></div><div class="turn tutor hint"><strong>Socratic tutor <span class="badge">Hint</span></strong><p>Start at 1 and add 1 each time. What number do you reach just before 5?</p></div><div class="compose"><strong>Your next thought</strong><p class="placeholder">Type an answer or ask a follow-up.</p><div class="controls"><span class="control ">Topic: Loops</span><span class="control ">Style: Easy</span><span class="control ">Hint</span><span class="control primary">Send</span></div></div></div><aside><div class="reference"><h4>Predict the output</h4><pre><code><b>for</b> n <b>in</b> range(<em>1</em>, <em>5</em>):
+    print(n)</code></pre><p>Which values will Python print?</p><span class="control ">Try the Loops starter</span></div><p class="support">Read the Loops guide</p></aside></div></div></div></div></figure></div></section>
+<section id="notebook" class="concept"><div class="description"><h2>B · Lesson Notebook</h2><p>Browse lessons from a reference-first dashboard. In chat, the lesson page and tutor conversation sit side by side.</p></div><div class="pair"><figure><figcaption>Dashboard</figcaption><div class="screen notebook"><div class="appbar"><strong><span class="mark">◉</span> Socratic Tutor</strong><span class="barlabel">Dashboard</span><span class="badge">Scripted practice</span></div><nav class="topnav"><span>Dashboard</span><span>Guided chat</span><span>Topics</span><span>Saved chats</span><span>Settings</span><span>Help</span></nav><div class="stage"><h3>Python notebook</h3><div class="book"><div><h4>Choose a topic</h4><ol class="lesson-list"><li><strong>Loops</strong><span>Repeat an action</span></li><li><strong>Lists</strong><span>Read items by position</span></li><li><strong>Strings</strong><span>Work with text</span></li><li><strong>Functions</strong><span>Return a value</span></li></ol></div><div><div class="reference"><h4>Loops: predict before you answer</h4><pre><code><b>for</b> n <b>in</b> range(<em>1</em>, <em>5</em>):
+    print(n)</code></pre><p>Which values will Python print?</p><span class="control ">Try the Loops starter</span></div><p class="support">Resume: Why does range stop at 4?</p></div></div><div class="compose"><strong>Ask a Python question</strong><p class="placeholder">Paste a snippet or tell the tutor what you expected.</p><div class="controls"><span class="control ">Topic: Loops</span><span class="control ">Style: Easy</span><span class="control primary">Send</span></div></div></div></div></figure><figure><figcaption>Guided chat</figcaption><div class="screen notebook"><div class="appbar"><strong><span class="mark">◉</span> Socratic Tutor</strong><span class="barlabel">Guided chat</span><span class="badge">Scripted practice</span></div><nav class="topnav"><span>Dashboard</span><span>Guided chat</span><span>Topics</span><span>Saved chats</span><span>Settings</span><span>Help</span></nav><div class="stage"><h3>Loops lesson</h3><div class="book"><div class="pageleaf"><h4>Example and notes</h4><pre><code><b>for</b> n <b>in</b> range(<em>1</em>, <em>5</em>):
+    print(n)</code></pre><p>The stop value marks the boundary of this range.</p><p class="support">Read the Loops guide</p></div><div class="lesson-margin"><h4>Tutor conversation</h4><div class="turn"><strong>You</strong><p>Why does <code>range(1, 5)</code> stop at 4?</p></div><div class="turn tutor"><strong>Socratic tutor</strong><p>What numbers do you get if you list the values from <code>range(1, 5)</code>?</p></div><div class="turn"><strong>You</strong><p>I’m stuck.</p></div><div class="turn tutor hint"><strong>Socratic tutor <span class="badge">Hint</span></strong><p>Start at 1 and add 1 each time. What number do you reach just before 5?</p></div><div class="compose"><strong>Your next thought</strong><p class="placeholder">Type an answer or ask a follow-up.</p><div class="controls"><span class="control ">Topic: Loops</span><span class="control ">Style: Easy</span><span class="control ">Hint</span><span class="control primary">Send</span></div></div></div></div></div></div></figure></div></section>
+<section id="studio" class="concept"><div class="description"><h2>C · Conversation Studio</h2><p>Start with a question. The chat uses one continuous column and opens references on request.</p></div><div class="pair"><figure><figcaption>Dashboard</figcaption><div class="screen studio"><div class="appbar"><strong><span class="mark">◉</span> Socratic Tutor</strong><span class="barlabel">Dashboard</span><span class="badge">Scripted practice</span></div><div class="studio-body"><div class="center"><h3>What are you working through?</h3><div class="compose"><strong>Ask a Python question</strong><p class="placeholder">Paste a snippet or tell the tutor what you expected.</p><div class="controls"><span class="control ">Topic: Loops</span><span class="control ">Style: Easy</span><span class="control primary">Send</span></div></div><div class="prompt-example"><span>Try a question</span><strong>Why does <code>range(1, 5)</code> stop at 4?</strong></div><div class="topnav two"><span>Browse Python topics</span><span>Open saved chats</span><span>Ask about code</span></div></div><div class="studio-foot"><span>Guided chat</span><span>Settings</span><span>Help</span></div></div></div></figure><figure><figcaption>Guided chat</figcaption><div class="screen studio"><div class="appbar"><strong><span class="mark">◉</span> Socratic Tutor</strong><span class="barlabel">Guided chat</span><span class="badge">Scripted practice</span></div><div class="studio-body"><div class="session-head"><span>Saved chats</span><strong>Loops</strong><span>Topic guide ▾</span></div><div class="center session"><div class="turn"><strong>You</strong><p>Why does <code>range(1, 5)</code> stop at 4?</p></div><div class="turn tutor"><strong>Socratic tutor</strong><p>What numbers do you get if you list the values from <code>range(1, 5)</code>?</p></div><div class="turn"><strong>You</strong><p>I’m stuck.</p></div><div class="turn tutor hint"><strong>Socratic tutor <span class="badge">Hint</span></strong><p>Start at 1 and add 1 each time. What number do you reach just before 5?</p></div><div class="compose"><strong>Your next thought</strong><p class="placeholder">Type an answer or ask a follow-up.</p><div class="controls"><span class="control ">Topic: Loops</span><span class="control ">Style: Easy</span><span class="control ">Hint</span><span class="control primary">Send</span></div></div></div></div></div></figure></div></section>
+</main></body></html>

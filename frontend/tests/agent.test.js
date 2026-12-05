@@ -58,7 +58,7 @@ test('a goal-aware request sends the selected settings and previous decision onc
 test('missing, mismatched or malformed teaching decisions preserve the draft through a safe error', async () => {
   for (const bad of [undefined, decision({ goal: 'wrong' }), decision({ action: 'run_python' }), decision({ source: 'mock' }), decision({ progress: 100 })]) {
     await assert.rejects(postChat('', messages, null, { topic: 'lists', learningGoal: 'Understand indexing', withMetadata: true,
-      fetchImpl: async () => response(bad) }), (error) => error.code === 'invalid_decision' && error.message.includes('draft is saved'));
+      fetchImpl: async () => response(bad) }), (error) => error.code === 'invalid_decision' && !error.message.includes('private'));
   }
 });
 

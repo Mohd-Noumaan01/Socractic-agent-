@@ -26,7 +26,7 @@ const permanent = new Set(['missing_api_key', 'invalid_mode', 'setup_error', 'pr
 
 export class TutorRequestError extends Error {
   constructor(message, { code = 'network_error', retryable = true, retryAfter = 0 } = {}) {
-    super(message + ' Your draft is saved.');
+    super(message);
     this.name = 'TutorRequestError';
     this.code = code;
     this.retryable = retryable;

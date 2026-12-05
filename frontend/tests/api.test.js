@@ -24,7 +24,7 @@ for (const code of ['missing_api_key', 'invalid_mode', 'setup_error', 'provider_
     await assert.rejects(postChat('', messages, signal(), {
       fetchImpl: async () => json({ detail: 'private provider diagnostics', error: { code, retryable: true } }, 503),
     }), (error) => error instanceof TutorRequestError && error.code === code && !error.retryable
-      && !error.message.includes('private') && error.message.includes('draft is saved'));
+      && !error.message.includes('private') && !error.message.includes('draft is saved'));
   });
 }
 

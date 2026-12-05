@@ -63,7 +63,7 @@ test('unapproved tools, unfinished runs and excessive calls are rejected', () =>
 test('invalid successful tool responses produce safe errors with drafts retained', async () => {
   await assert.rejects(postChat('', messages, null, { topic: 'lists', learningGoal: goal, agentMode: 'tools', withMetadata: true,
     fetchImpl: async () => new Response(JSON.stringify(graded())) }),
-  (error) => error.code === 'invalid_tool' && error.message.includes('draft is saved'));
+  (error) => error.code === 'invalid_tool' && !error.message.includes('private'));
 });
 
 for (const code of ['agent_limit', 'agent_timeout', 'invalid_tool']) {
@@ -71,7 +71,7 @@ for (const code of ['agent_limit', 'agent_timeout', 'invalid_tool']) {
     let calls = 0;
     await assert.rejects(postChat('', messages, null, { agentMode: 'tools', fetchImpl: async () => {
       calls++; return new Response(JSON.stringify({ error: { code } }), { status: 502 });
-    } }), (error) => error.code === code && error.retryable && error.message.includes('draft is saved'));
+    } }), (error) => error.code === code && error.retryable && !error.message.includes('private'));
     assert.equal(calls, 1);
   });
 }
