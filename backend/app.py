@@ -3,7 +3,7 @@
 
 import os
 import logging
-from contextlib import ExitStack, asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal, Self
 
@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import JSONResponse
 from google.genai import Client, types
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from starlette.concurrency import run_in_threadpool
 
 from backend.tutor import (
     DEFAULT_MODEL,
@@ -23,6 +24,9 @@ from backend.tutor import (
     TutorMessage,
 )
 from backend.difficulty import Difficulty
+from backend.decisions import Action, AgentState, Concept, Goal, stage_for
+from backend.agent import run_agent, scripted_agent
+from backend.agent_tools import Practice, concepts
 from backend.teaching import Topic, Stage, checks, find_check, grade, public_checks, teaching_state
 
 
@@ -63,13 +67,31 @@ class ChatRequest(BaseModel):
     difficulty: Difficulty = "easy"
     topic: Topic | None = None
     assessment: CheckAnswer | None = None
+    learning_goal: Goal | None = None
+    current_concept: Concept | None = None
+    previous_action: Action | None = None
+    agent_mode: Literal['guided', 'tools'] = 'guided'
+    practice: Practice | None = None
 
     @model_validator(mode="after")
     def validate_transcript(self) -> Self:
-        if self.assessment and (
-            not self.topic
-            or find_check(self.assessment.check_id)["topic"] != self.topic
-        ):
+        if self.agent_mode == 'tools' and self.learning_goal is None:
+            raise ValueError('Tool-assisted teaching requires a learning goal.')
+        if self.agent_mode == 'tools' and (len(self.messages) > 81 or sum(len(item.content) for item in self.messages) > 48000):
+            raise ValueError('Start a new chat or shorten this conversation before using teaching tools.')
+        if self.practice:
+            if self.agent_mode != 'tools':
+                raise ValueError('Practice operations require tool-assisted teaching.')
+            ids = self.practice.avoid_ids if self.practice.intent == 'select' else [self.practice.check_id]
+            if any(find_check(check_id)['topic'] != self.topic for check_id in ids):
+                raise ValueError('Practice must belong to the selected topic.')
+            if self.practice.intent == 'submit':
+                grade(self.practice.check_id, self.practice.choice_id)
+        if self.learning_goal is not None and not self.topic:
+            raise ValueError("A learning goal requires a selected topic.")
+        if (self.current_concept is not None or self.previous_action is not None) and self.learning_goal is None:
+            raise ValueError("Teaching context requires a learning goal.")
+        if self.assessment and (not self.topic or find_check(self.assessment.check_id)["topic"] != self.topic):
             raise ValueError("The check must belong to the selected topic.")
 
         if self.messages[-1].role != "user":
@@ -89,6 +111,11 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     reply: str
     teaching: TeachingState | None = None
+    agent: AgentState | None = None
+    check: dict | None = None
+    assessment_result: dict | None = None
+    progress_events: list[dict] | None = None
+    run: dict | None = None
 
 
 def get_tutor(request: Request) -> Tutor | None:
@@ -106,7 +133,7 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
-        with ExitStack() as resources:
+        async with AsyncExitStack() as resources:
             tutor: Tutor | None = None
             issues = []
 
@@ -125,24 +152,18 @@ def create_app() -> FastAPI:
             else:
                 try:
                     checks()
-
+                    concepts()
                     if mode == "scripted":
                         tutor = ScriptedTutor()
 
                     else:
-                        client = resources.enter_context(
-                            Client(
-                                vertexai=False,
-                                api_key=api_key,
-                                http_options=types.HttpOptions(
-                                    timeout=15000,
-                                    retry_options=types.HttpRetryOptions(
-                                        attempts=1
-                                    ),
-                                ),
-                            )
-                        )
-
+                        client = resources.enter_context(Client(
+                            vertexai=False, api_key=api_key,
+                            http_options=types.HttpOptions(
+                                timeout=15000, retry_options=types.HttpRetryOptions(attempts=1),
+                            ),
+                        ))
+                        resources.push_async_callback(client.aio.aclose)
                         tutor = GeminiTutor(client, model)
 
                 except (
@@ -247,73 +268,47 @@ def create_app() -> FastAPI:
             },
         },
     )
-    def chat(
-        request: ChatRequest,
-        http_request: Request,
-        tutor: Annotated[Tutor | None, Depends(get_tutor)],
-    ) -> ChatResponse | JSONResponse:
-
+    async def chat(request: ChatRequest, http_request: Request,
+             tutor: Annotated[Tutor | None, Depends(get_tutor)]) -> ChatResponse | JSONResponse:
         if tutor is None:
-            issue = next(
-                iter(http_request.app.state.issues),
-                {
-                    "code": "setup_error",
-                    "message": "Tutor setup is unavailable.",
-                },
-            )
-
-            return JSONResponse(
-                status_code=503,
-                content={
-                    "detail": issue["message"],
-                    "error": {
-                        "code": issue["code"],
-                        "retryable": False,
-                        "retry_after_seconds": 0,
-                    },
-                },
-            )
-
+            issue = next(iter(http_request.app.state.issues), {
+                "code": "setup_error", "message": "Tutor setup is unavailable.",
+            })
+            return JSONResponse(status_code=503, content={
+                "detail": issue["message"],
+                "error": {"code": issue["code"], "retryable": False, "retry_after_seconds": 0},
+            })
         try:
             history: list[TutorMessage] = [
-                {
-                    "role": message.role,
-                    "content": message.content,
-                }
+                {"role": message.role, "content": message.content}
                 for message in request.messages
             ]
-
-            assessment = (
-                request.assessment.model_dump()
-                if request.assessment
-                else None
-            )
-
-            state = (
-                teaching_state(
-                    history,
-                    request.topic,
-                    assessment,
-                )
-                if request.topic
-                else None
-            )
-
-            if request.topic is not None:
-                reply = tutor.reply(
-                    history,
-                    difficulty=request.difficulty,
-                    topic=request.topic,
-                    teaching=state,
-                    assessment=assessment,
-                )
-
+            assessment = request.assessment.model_dump() if request.assessment else None
+            state = teaching_state(history, request.topic, assessment) if request.topic else None
+            context = {"topic": request.topic, "teaching": state, "assessment": assessment} if request.topic else {}
+            agent = None
+            execution = None
+            if request.learning_goal is not None:
+                goal_context = {"learning_goal": request.learning_goal,
+                    "current_concept": request.current_concept, "previous_action": request.previous_action}
+                if request.agent_mode == 'tools':
+                    runner = scripted_agent if tutor.decision_source == 'scripted' else run_agent
+                    execution = await runner(tutor, history, difficulty=request.difficulty, topic=request.topic,
+                        context=goal_context, assessment=assessment,
+                        practice=request.practice.model_dump() if request.practice else None)
+                    decision = execution.decision
+                else:
+                    decision = await run_in_threadpool(tutor.decide, history, difficulty=request.difficulty,
+                        topic=request.topic, assessment=assessment, context=goal_context)
+                reply = decision.reply
+                state["stage"] = stage_for(decision.action, history)
+                if execution and execution.assessment_result:
+                    state['stage'] = execution.assessment_result['stage']
+                    state['concept_id'] = execution.assessment_result['check_id']
+                agent = AgentState(goal=request.learning_goal, concept=decision.concept,
+                    action=decision.action, source=tutor.decision_source)
             else:
-                reply = tutor.reply(
-                    history,
-                    difficulty=request.difficulty,
-                )
-
+                reply = await run_in_threadpool(tutor.reply, history, difficulty=request.difficulty, **context)
         except TutorUnavailableError as error:
             logger.warning(
                 "Tutor request failed: %s",
@@ -336,15 +331,11 @@ def create_app() -> FastAPI:
                     },
                 },
             )
-
-        return ChatResponse(
-            reply=reply,
-            teaching=(
-                TeachingState.model_validate(state)
-                if state
-                else None
-            ),
-        )
+        return ChatResponse(reply=reply, teaching=TeachingState(**state) if state else None, agent=agent,
+            check=execution.check if execution else None,
+            assessment_result=execution.assessment_result if execution else None,
+            progress_events=execution.progress_events if execution else None,
+            run=execution.run if execution else None)
 
     @application.get("/api/checks/{topic}")
     def get_checks(topic: Topic):

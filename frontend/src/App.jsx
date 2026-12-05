@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isMock, requestReadiness, requestReply, TutorRequestError } from './tutor.js';
-import { exercises, isHintRequest, normalize } from './learning.js';
+import { exercises, isHintRequest } from './learning.js';
 import { topicOverviews } from './topics.js';
 import { difficultyLevels } from './difficulty.js';
 import { chatTitle, deleteChat, exportConversation, hasContent, loadNotebook, openChat, renameChat, saveNotebook, startChat, updateActive } from './history.js';
@@ -9,6 +9,8 @@ import { Icon, Orb } from './Icons.jsx';
 import { emptyLearning, progressSummary, recordCheck, recordDiscussion, restoreTeaching, stageLabels } from './practice.js';
 import { UnderstandingCheck } from './UnderstandingCheck.jsx';
 import { LearningProgress } from './LearningProgress.jsx';
+import { actionLabels, learningGoal, restoreAgent } from './agent.js';
+import { validAgentResult } from './agent-results.js';
 import { ExerciseReference, TranscriptTurn } from './Lesson.jsx';
 
 const pageLabels = {
@@ -71,6 +73,8 @@ export default function App() {
   const [submission, setSubmission] = useState(null);
   const [newHint, setNewHint] = useState(null);
   const pending = submission?.state === 'pending';
+  const [practicePending, setPracticePending] = useState(false);
+  const busy = pending || practicePending;
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
   const [guideChat, setGuideChat] = useState(null);
@@ -98,7 +102,7 @@ export default function App() {
   const page = missingChat ? 'not-found' : route.page;
   const isPractice = connection.mode === 'mock' || connection.mode === 'scripted';
   const checking = connection.status === 'checking';
-  const cannotSend = pending || checking || retryDelay > 0;
+  const cannotSend = busy || checking || retryDelay > 0;
 
   const focusInput = () => requestAnimationFrame(() => textarea.current?.focus());
   function focusPageHeading() {
@@ -115,7 +119,7 @@ export default function App() {
     request.current?.abort(); request.current = null;
     followTranscript.current = true;
     setNewHint(null);
-    setSubmission(null); setError(null); setNotice(null); setDeleteTarget(null);
+    setSubmission(null); setPracticePending(false); setError(null); setNotice(null); setDeleteTarget(null);
     setCheckOpen(false);
   }
 
@@ -123,6 +127,10 @@ export default function App() {
     event.preventDefault();
     request.current?.abort();
     request.current = null;
+    if (practicePending) {
+      setPracticePending(false);
+      setCheckOpen(false);
+    }
     setSubmission((current) => current ? { ...current, state: 'stopped' } : null);
     focusInput();
   }
@@ -228,8 +236,8 @@ export default function App() {
   useEffect(() => { if (initial.canPersist) setSaveWarning(saveNotebook(notebook)); }, [notebook, initial.canPersist]);
   useEffect(() => {
     const pane = conversation.current;
-    if (pane && followTranscript.current) pane.scrollTop = messages.length || submission ? pane.scrollHeight : 0;
-  }, [messages, submission, notebook.activeId, page]);
+    if (pane && !checkOpen && followTranscript.current) pane.scrollTop = messages.length || submission ? pane.scrollHeight : 0;
+  }, [messages, submission, notebook.activeId, page, checkOpen]);
   useEffect(() => {
     const pane = conversation.current;
     if (!pane) return;
@@ -262,7 +270,11 @@ export default function App() {
   }
   function changeDifficulty(event) {
     const nextLevel = event.target.value;
-    setNotebook((current) => updateActive(current, { difficulty: nextLevel }));
+    cancelReply(); setNotebook((current) => updateActive(current, { difficulty: nextLevel }));
+  }
+  function changeGoal(value) {
+    cancelReply();
+    setNotebook((current) => updateActive(current, { learningGoal: value, agent: null, teaching: null }));
   }
   function reopenChat(id) {
     cancelReply(); setNotebook((current) => openChat(current, id));
@@ -281,7 +293,7 @@ export default function App() {
   }
 
   function useStarter(value, topic = exerciseId) {
-    if (pending) return;
+    if (busy) return;
     if (draft.trim() && draft !== value) {
       setNotice({ text: 'You have an unfinished draft. Open the starter in a new chat to keep it.', starter: { value, topic } });
       return;
@@ -307,22 +319,26 @@ export default function App() {
     const controller = new AbortController(); request.current = controller;
     followTranscript.current = true;
     const nextMessages = [...messages, { role: 'user', content: value }];
-    const openQuestion = isPractice && exercise && !active.lastAssessment
-      && normalize(nextMessages[0].content) !== normalize(exercise.starter);
-    const requestTopic = openQuestion ? null : exerciseId;
+    const goal = exerciseId ? learningGoal(active.learningGoal, exerciseId) : null;
     navigate(chatHref(notebook.activeId));
     setDraft(value); setSubmission({ text: value, state: 'pending' }); setError(null);
     try {
       setCheckOpen(false);
-      const result = await requestReply(nextMessages, controller.signal, difficulty, requestTopic, active.lastAssessment);
+      const result = await requestReply(nextMessages, controller.signal, difficulty, exerciseId,
+        active.lastAssessment, goal, active.agent);
       if (request.current !== controller) return;
+      const teaching = restoreTeaching(result.teaching, exerciseId);
+      const agent = goal ? restoreAgent(result.agent, goal) : null;
+      if (goal && (!agent || !teaching || !validAgentResult(result, exerciseId))) {
+        throw new TutorRequestError('The tutor returned an invalid teaching decision. Please retry.', { code: 'invalid_decision' });
+      }
       setNewHint(isHintRequest(value) ? nextMessages.length : null);
-      const teaching = restoreTeaching(result.teaching, requestTopic);
       setNotebook((current) => {
         const updated = updateActive(current, {
-          messages: [...nextMessages, { role: 'assistant', content: result.reply }], draft: '', teaching, exerciseId: requestTopic,
+          messages: [...nextMessages, { role: 'assistant', content: result.reply }], draft: '', teaching,
+          ...(goal ? { agent, learningGoal: goal } : {}),
         });
-        return requestTopic ? recordDiscussion(updated, requestTopic, teaching) : updated;
+        return exerciseId ? recordDiscussion(updated, exerciseId, teaching) : updated;
       });
       setSubmission(null);
     } catch (failure) {
@@ -355,9 +371,45 @@ export default function App() {
     finally { if (url) setTimeout(() => URL.revokeObjectURL(url), 1000); }
   }
 
-  function completeCheck(result) {
+  async function runPractice(practice, signal) {
+    if ((request.current && !request.current.signal.aborted) || signal?.aborted) {
+      throw new DOMException('Cancelled', 'AbortError');
+    }
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    signal?.addEventListener('abort', abort, { once: true });
+    request.current = controller; setPracticePending(true); setError(null);
     const chatId = notebook.activeId;
-    setNotebook((current) => recordCheck(current, result, chatId));
+    const goal = learningGoal(active.learningGoal, exerciseId);
+    const content = practice.intent === 'select' ? 'I would like an optional understanding check.'
+      : `For optional check ${practice.check_id}, I chose answer ${practice.choice_id}.`;
+    try {
+      const result = await requestReply([...messages, { role: 'user', content }], controller.signal,
+        difficulty, exerciseId, active.lastAssessment, goal, active.agent, practice);
+      if (request.current !== controller || controller.signal.aborted || signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
+      const agent = restoreAgent(result.agent, goal);
+      const teaching = restoreTeaching(result.teaching, exerciseId);
+      if (!agent || !teaching || !validAgentResult(result, exerciseId, practice)) {
+        throw new TutorRequestError('The tutor returned an invalid teaching result. Please retry.', { code: 'invalid_tool' });
+      }
+      setNotebook((current) => {
+        if (current.activeId !== chatId) return current;
+        const updated = updateActive(current, { agent, teaching, learningGoal: goal });
+        return result.assessment_result ? recordCheck(updated, result.assessment_result, chatId) : updated;
+      });
+      return result;
+    } finally {
+      signal?.removeEventListener('abort', abort);
+      if (request.current === controller) { request.current = null; setPracticePending(false); }
+    }
+  }
+  async function loadAgentCheck(avoidIds, signal) {
+    const result = await runPractice({ intent: 'select', avoid_ids: avoidIds }, signal);
+    return { checks: [result.check], reply: result.reply };
+  }
+  async function submitAgentCheck(checkId, choiceId, signal) {
+    const result = await runPractice({ intent: 'submit', check_id: checkId, choice_id: choiceId }, signal);
+    return { ...result.assessment_result, tutor_reply: result.reply };
   }
 
   function submit(event) { event.preventDefault(); sendMessage(draft); }
@@ -398,8 +450,8 @@ export default function App() {
 
   function conversationOptions() {
     return <div className="conversation-options">
-      <label className="select-pill"><span>Topic</span><select aria-label="Topic" value={exerciseId ?? ''} disabled={pending} onChange={(event) => selectTopic(event.target.value)}><option value="">No topic selected</option>{exercises.map(({ id, topic }) => <option key={id} value={id}>{topic}</option>)}</select></label>
-      <label className="select-pill"><span>Response style</span><select aria-label="Response style" value={difficulty} disabled={pending} onChange={changeDifficulty}>{difficultyLevels.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}</select></label>
+      <label className="select-pill"><span>Topic</span><select aria-label="Topic" value={exerciseId ?? ''} disabled={busy} onChange={(event) => selectTopic(event.target.value)}><option value="">No topic selected</option>{exercises.map(({ id, topic }) => <option key={id} value={id}>{topic}</option>)}</select></label>
+      <label className="select-pill"><span>Response style</span><select aria-label="Response style" value={difficulty} disabled={busy} onChange={changeDifficulty}>{difficultyLevels.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}</select></label>
     </div>;
   }
 
@@ -436,6 +488,18 @@ export default function App() {
     </ol>;
   }
 
+  function learningGoalControls() {
+    if (!exercise) return null;
+    return <>
+      <label className="learning-goal" htmlFor="learning-goal"><span>Learning goal <small>for this chat</small></span>
+        <input id="learning-goal" maxLength={500} value={active.learningGoal} disabled={busy} onChange={(event) => changeGoal(event.target.value)}
+          placeholder={learningGoal(null, exerciseId)} aria-describedby="goal-help" /></label>
+      <p className="goal-help" id="goal-help">Tell the tutor what you want to understand. Changes apply to your next reply.</p>
+      {active.agent && <div className="agent-context" aria-label="Teaching approach"><span>{actionLabels[active.agent.action]}</span>
+        <span>Current idea: {active.agent.concept}</span>{active.agent.source !== 'model' && <small>Practice decision</small>}</div>}
+    </>;
+  }
+
   function composer() {
     const chatComposer = page === 'chat';
     return <form className="composer" onSubmit={submit}>
@@ -443,9 +507,10 @@ export default function App() {
       {notice && !(page === 'dashboard' && isPractice) && <div className="composer-notice"><p role="status">{notice.text}</p>
         {notice.starter && <button className="secondary-button" type="button" onClick={() => openStarter(notice.starter)}>Open starter in a new chat</button>}
       </div>}
+      {(!chatComposer || !compactChat) && learningGoalControls()}
       <div className="composer-box">
         <label className="composer-label" htmlFor="student-message">Your Python question or code</label>
-        <textarea id="student-message" ref={textarea} rows="2" value={pending ? '' : draft} disabled={pending} aria-describedby="composer-disclosure"
+        <textarea id="student-message" ref={textarea} rows="2" value={pending ? '' : draft} disabled={busy} aria-describedby="composer-disclosure"
           placeholder={pending ? 'Waiting for the tutor…'
             : chatComposer && compactChat ? 'Ask or paste code…'
             : "Ask a Python question, or paste the code you're curious about…"}
@@ -459,7 +524,7 @@ export default function App() {
             <span>Check<span className="check-long"> understanding</span></span>
           </button>}
         </div>
-        {pending ? <button key="stop" ref={stopButton} className="secondary-button stop-reply" type="button" onClick={stopReply}>Stop reply</button>
+        {busy ? <button key="stop" ref={stopButton} className="secondary-button stop-reply" type="button" onClick={stopReply}>Stop reply</button>
           : <button key="send" className="send" type="submit" aria-label="Send message" disabled={cannotSend || !draft.trim()}><span>Send</span><Icon name="send" size={17} /></button>}
         </div>
       </div>
@@ -590,7 +655,7 @@ export default function App() {
             </details>}
             {compactChat && <details name="chat-context-tools" className="chat-preferences">
               <summary><Icon name="sliders" size={16} />Chat options</summary>
-              <div className="chat-disclosure">{conversationOptions()}<p>Changing topic opens a new conversation.</p></div>
+              <div className="chat-disclosure">{conversationOptions()}<p>Changing topic opens a new conversation.</p>{learningGoalControls()}</div>
             </details>}
             {!compactChat && <span className="chat-style">Response style: {selectedLevel.label}</span>}
             {exercise ? guideLink() : <a className="text-link topic-guide-link" href="#/topics"><Icon name="book" size={16} />Browse topics</a>}
@@ -615,7 +680,7 @@ export default function App() {
                 {transcript()}
                 {exercise && checkOpen && <UnderstandingCheck key={notebook.activeId} topic={exerciseId} chatId={notebook.activeId}
                   passedIds={topicProgress.find((item) => item.topic === exerciseId)?.passedIds || []}
-                  onClose={() => setCheckOpen(false)} onResult={completeCheck} onStage={setCheckStage} />}
+                  onClose={() => setCheckOpen(false)} loadCheck={loadAgentCheck} submitCheck={submitAgentCheck} onStage={setCheckStage} />}
               </div>
             </div>
             <div className="composer-area">{composer()}</div>

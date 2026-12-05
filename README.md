@@ -158,16 +158,18 @@ values. Live, scripted, and mock tutors all receive the selected level.
 ## Topic-aware teaching and optional checks
 
 Every new chat request includes the selected topic and response level. The tutor
-can use the topic when a student asks "explain this more". Python rules track an
-introduction, clarification, hint, or confirmation stage; the stage is shown in
-the chat and saved with it. Topic selection opens the overview without starting
+can use the topic when a student asks "explain this more". Goal-aware live requests
+use a validated model-selected teaching action; legacy requests retain Python's
+rule-based stages. The stage is shown in the chat and saved with it. Topic selection opens the overview without starting
 an exercise or a model request. Choose Ask about the topic to begin chatting.
 
 After a discussion, **Check understanding** opens an optional, short multiple-choice
 practice check. Close it to continue chatting without a check. There are two
 curated checks per topic. Answers are graded against the curated answer key,
 with feedback for both correct answers and concepts to revisit. These checks
-work without Gemini credentials; ordinary live chat still needs its configured key.
+work without Gemini credentials in scripted/mock mode. In live mode the browser
+uses the agent for check selection and feedback, so it needs configured Gemini access.
+The legacy direct grading endpoints still work without a model request.
 
 **Learning progress** shows topics discussed, recognised concepts discussed,
 unique checks passed, and review areas. Discussion alone does not count as a
@@ -181,3 +183,96 @@ it as Markdown, including any explicitly labelled unsent draft. Code blocks have
 a Copy code button; if browser clipboard access is unavailable, the app offers
 manual-copy guidance. Earlier saved chats migrate without losing their messages,
 drafts, topics, or difficulty settings. No new runtime dependency is needed.
+
+## Phase 1: goal-aware teaching decisions
+
+Set **Learning goal** above the message input, for example "Understand why list
+indexes start at zero". Each chat starts with a topic-based goal that you can edit.
+The goal, current idea, and latest action are saved locally with that chat. Editing
+a goal cancels a pending reply, preserves your draft and completed messages, and
+clears the previous decision. Blank goals use the topic-based default on send.
+New chats start with a fresh goal; previous custom goals remain in saved chats.
+
+In live mode Gemini chooses one action per reply: `clarify_goal`, `explain`,
+`ask_question`, `give_hint`, or `offer_check`. It returns a structured reply,
+action and concept. Python validates field types, lengths and allowed actions
+before returning the response. The UI displays the selected approach and current
+idea. The saved goal stays under student control. Difficulty instructions still
+apply on every turn. A selected action is teaching metadata, not proof of mastery.
+
+Goal-aware clients send `learning_goal` (1–500 trimmed characters), `topic`, `difficulty`
+and `messages`. Follow-up requests may include `current_concept` (1–120 characters)
+and `previous_action` from the preceding decision, plus the existing optional
+`assessment` reference. A goal requires a topic; prior decision context requires
+a goal. The response adds `agent: {goal, concept, action, source}` alongside
+`reply` and `teaching`. Source is `model` for live or `scripted` for demo requests;
+frontend-only mock mode labels its decisions `mock`. Demo decisions follow fixed
+rules and do not provide goal-based live tutoring. Requests without a goal retain
+the earlier contract. Invalid model decisions return a safe HTTP 502
+`invalid_decision` error with manual retry; no automatic retry is performed.
+
+Topic selection still shows an overview without a model call. An `offer_check`
+reply only invites the student to open **Check understanding**. It cannot open or
+grade a check or modify progress. The `guided` compatibility mode uses one model
+request per submitted turn. The browser now uses Phase 2's `tools` mode below.
+
+## Phase 2: tool-assisted Socratic agent
+
+The browser sends `agent_mode: "tools"` with goal-aware requests. Gemini can choose
+approved functions, Python validates and executes them, and their results are
+passed back to Gemini before it decides the next step or finishes. The SDK's
+automatic function execution is disabled; this repository owns the loop.
+The implementation follows the [Google Gen AI SDK manual function calling pattern](https://googleapis.github.io/python-genai/#manually-declare-and-invoke-a-function-for-function-calling).
+
+The approved functions are:
+
+| Function | Boundary |
+| --- | --- |
+| `lookup_concept` | Read one of eight curated lesson notes in `demo/concepts.json`. |
+| `select_check` | Choose a curated check for the selected topic, after the student opens a check. No answer key is returned. |
+| `grade_check` | Grade exactly the check and choice submitted by the student. |
+| `record_progress` | Stage that graded attempt as practice evidence; cannot supply a score or mastery claim. |
+| `finish_teaching` | Return the validated reply, teaching action and current concept. |
+
+Normal chat has access only to lesson lookup and finishing. Clicking **Check
+understanding** explicitly authorizes selection; submitting a choice authorizes
+grading and staging that attempt. Closing a check does not record an attempt.
+Another check makes a fresh selection, preferring checks not yet passed or just
+shown. Topic selection continues to open the readable overview with no model call.
+
+Each turn permits at most **4 model calls, 6 total function calls (including
+finishing), and 25 seconds**. Each provider call has an 8-second timeout, no SDK
+retries, and a 2,048-output-token cap. The browser waits at most 30 seconds.
+Tool-assisted transcripts allow at most 81 messages and 48,000 content characters;
+start a fresh chat or shorten the request if that limit is reached. Repeated calls,
+unknown functions, extra arguments, changed student answers and premature finishes
+are rejected. There is no shell, filesystem, network retrieval or code-execution
+tool. Provider failure, a step limit, or an invalid finish returns a safe error;
+partial tool results never update browser progress. Retry is manual.
+
+The response adds `run: {model_calls, tool_calls, tools_used, stop_reason}`, an
+optional selected `check`, an optional `assessment_result`, and `progress_events`.
+The client validates the whole result and curated evidence before saving it.
+Practice requests use the same chat endpoint and context with an additional field:
+
+```json
+{"practice": {"intent": "select", "avoid_ids": ["lists-index"]}}
+```
+
+```json
+{"practice": {"intent": "submit", "check_id": "lists-index", "choice_id": "c"}}
+```
+
+Selection and grading replies appear in the check panel. They preserve the normal
+chat transcript and unsent draft; the latest teaching state and checked evidence
+are saved with the notebook. Answers are judged using the curated key, never a
+model-supplied `correct` flag. Progress remains local practice evidence, not an
+authenticated grade or cross-device record. A failure or cancellation preserves
+the submitted choice while the panel remains open. Closing it cancels its request.
+
+Live mode uses Gemini's tool decisions. Scripted mode exercises the same validated
+tool executor with fixed choices and zero model calls; frontend mock mode is also
+deterministic. Both retain their practice labels. No new dependency or start
+command is required: run **`npm.cmd start`**, or **`npm.cmd run demo`** without a key.
+The automated suite simulates Gemini HTTP responses. Live access and teaching
+quality still need a manual check; see [agent evaluation](tutor/agent-evaluation.md).

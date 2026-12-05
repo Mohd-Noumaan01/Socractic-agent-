@@ -1,4 +1,11 @@
+import { restoreAgent } from './agent.js';
+import { validAgentResult } from './agent-results.js';
+
 const messagesByCode = {
+  invalid_tool: 'The tutor requested an invalid teaching operation. Please retry.',
+  agent_limit: 'The tutor reached its step limit. Retry or narrow your question.',
+  agent_timeout: 'The tutor took too long to finish its teaching steps. Please retry.',
+  invalid_decision: 'The tutor returned an invalid teaching decision. Please retry.',
   missing_api_key: 'The tutor is not configured yet. Ask the maintainer to finish setup.',
   invalid_mode: 'The tutor setup needs attention. Ask the maintainer to check its settings.',
   setup_error: 'The tutor could not load its teaching setup. Ask the maintainer to check it.',
@@ -56,10 +63,14 @@ async function jsonOrNull(response) {
 }
 
 export async function postChat(baseUrl, messages, signal, options = {}) {
-  const { difficulty = 'easy', topic = null, assessment = null, withMetadata = false, ...requestOptions } = options;
+  const { difficulty = 'easy', topic = null, assessment = null, withMetadata = false,
+    learningGoal = null, previousAgent = null, agentMode = 'guided', practice = null, ...requestOptions } = options;
   return timedRequest(baseUrl + '/api/chat', {
-    ...requestOptions, signal, method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages, difficulty, ...(topic ? { topic } : {}), ...(assessment ? { assessment } : {}) }),
+    ...(agentMode === 'tools' ? { timeoutMs: 30000 } : {}), ...requestOptions, signal, method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messages, difficulty, ...(topic ? { topic } : {}), ...(assessment ? { assessment } : {}),
+      ...(learningGoal ? { learning_goal: learningGoal } : {}),
+      ...(agentMode === 'tools' ? { agent_mode: 'tools' } : {}), ...(practice ? { practice } : {}),
+      ...(learningGoal && previousAgent ? { current_concept: previousAgent.concept, previous_action: previousAgent.action } : {}) }),
   }, async (response) => {
     const data = await jsonOrNull(response);
     if (!response.ok) {
@@ -79,6 +90,13 @@ export async function postChat(baseUrl, messages, signal, options = {}) {
     }
     if (typeof data?.reply !== 'string' || !data.reply.trim()) {
       throw new TutorRequestError(messagesByCode.invalid_response, { code: 'invalid_response' });
+    }
+    if (learningGoal && (!restoreAgent(data.agent, learningGoal)
+      || !['model', 'scripted'].includes(data.agent.source) || data.teaching?.topic !== topic)) {
+      throw new TutorRequestError(messagesByCode.invalid_decision, { code: 'invalid_decision' });
+    }
+    if (agentMode === 'tools' && !validAgentResult(data, topic, practice)) {
+      throw new TutorRequestError('The tutor returned an invalid teaching result. Please retry.', { code: 'invalid_tool' });
     }
     return withMetadata ? data : data.reply;
   });

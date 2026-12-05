@@ -370,6 +370,15 @@ h3 { font-size: 1rem; line-height: 1.45; }
 }
 
 /* Learning tools share the existing workspace palette and responsive layout. */
+.learning-goal { display: grid; gap: 6px; margin: 0 0 5px; font-size: .875rem; color: var(--text); }
+.learning-goal small { color: var(--text-secondary); margin-left: 5px; }
+.learning-goal input { min-width: 0; width: 100%; box-sizing: border-box; border: 1px solid var(--control-border); border-radius: 8px; min-height: 44px; padding: 8px 11px; background: var(--input-surface); color: var(--text); font: inherit; }
+.learning-goal input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.learning-goal input:disabled { background: var(--disabled-surface); }
+.chat-disclosure .learning-goal { margin-top: 12px; }
+.goal-help { font-size: .8125rem; color: var(--text-secondary); margin: 0 0 9px; }
+.agent-context { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 9px; font-size: .8125rem; color: var(--accent-ink); overflow-wrap: anywhere; }
+.agent-context small { color: var(--text-secondary); }
 .teaching-stage { padding: 3px 9px; border: 1px solid var(--control-border); border-radius: 5px; color: var(--accent-ink); font-size: .8125rem; }
 .code-block figcaption { justify-content: space-between; flex-wrap: wrap; }
 .code-language { display: inline-flex; align-items: center; gap: 8px; }
