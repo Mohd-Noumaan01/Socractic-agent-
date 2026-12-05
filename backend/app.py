@@ -44,6 +44,7 @@ class Message(BaseModel):
 
 class CheckAnswer(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
     check_id: str = Field(min_length=1, max_length=80)
     choice_id: str = Field(min_length=1, max_length=20)
 
@@ -70,32 +71,76 @@ class ChatRequest(BaseModel):
     learning_goal: Goal | None = None
     current_concept: Concept | None = None
     previous_action: Action | None = None
-    agent_mode: Literal['guided', 'tools'] = 'guided'
+    agent_mode: Literal["guided", "tools"] = "guided"
     practice: Practice | None = None
 
     @model_validator(mode="after")
     def validate_transcript(self) -> Self:
-        if self.agent_mode == 'tools' and self.learning_goal is None:
-            raise ValueError('Tool-assisted teaching requires a learning goal.')
-        if self.agent_mode == 'tools' and (len(self.messages) > 81 or sum(len(item.content) for item in self.messages) > 48000):
-            raise ValueError('Start a new chat or shorten this conversation before using teaching tools.')
+
+        if self.agent_mode == "tools" and self.learning_goal is None:
+            raise ValueError(
+                "Tool-assisted teaching requires a learning goal."
+            )
+
+        if self.agent_mode == "tools" and (
+            len(self.messages) > 81
+            or sum(len(item.content) for item in self.messages) > 48000
+        ):
+            raise ValueError(
+                "Start a new chat or shorten this conversation before using teaching tools."
+            )
+
         if self.practice:
-            if self.agent_mode != 'tools':
-                raise ValueError('Practice operations require tool-assisted teaching.')
-            ids = self.practice.avoid_ids if self.practice.intent == 'select' else [self.practice.check_id]
-            if any(find_check(check_id)['topic'] != self.topic for check_id in ids):
-                raise ValueError('Practice must belong to the selected topic.')
-            if self.practice.intent == 'submit':
-                grade(self.practice.check_id, self.practice.choice_id)
+            if self.agent_mode != "tools":
+                raise ValueError(
+                    "Practice operations require tool-assisted teaching."
+                )
+
+            ids = (
+                self.practice.avoid_ids
+                if self.practice.intent == "select"
+                else [self.practice.check_id]
+            )
+
+            if any(
+                find_check(check_id)["topic"] != self.topic
+                for check_id in ids
+            ):
+                raise ValueError(
+                    "Practice must belong to the selected topic."
+                )
+
+            if self.practice.intent == "submit":
+                grade(
+                    self.practice.check_id,
+                    self.practice.choice_id,
+                )
+
         if self.learning_goal is not None and not self.topic:
-            raise ValueError("A learning goal requires a selected topic.")
-        if (self.current_concept is not None or self.previous_action is not None) and self.learning_goal is None:
-            raise ValueError("Teaching context requires a learning goal.")
-        if self.assessment and (not self.topic or find_check(self.assessment.check_id)["topic"] != self.topic):
-            raise ValueError("The check must belong to the selected topic.")
+            raise ValueError(
+                "A learning goal requires a selected topic."
+            )
+
+        if (
+            self.current_concept is not None
+            or self.previous_action is not None
+        ) and self.learning_goal is None:
+            raise ValueError(
+                "Teaching context requires a learning goal."
+            )
+
+        if self.assessment and (
+            not self.topic
+            or find_check(self.assessment.check_id)["topic"] != self.topic
+        ):
+            raise ValueError(
+                "The check must belong to the selected topic."
+            )
 
         if self.messages[-1].role != "user":
-            raise ValueError("The transcript must end with the new user message.")
+            raise ValueError(
+                "The transcript must end with the new user message."
+            )
 
         for index, message in enumerate(self.messages):
             expected = "user" if index % 2 == 0 else "assistant"
@@ -123,6 +168,7 @@ def get_tutor(request: Request) -> Tutor | None:
 
 
 def create_app() -> FastAPI:
+
     mode = os.environ.get("TUTOR_MODE", "live").strip().lower()
 
     if mode not in {"live", "scripted"}:
@@ -133,6 +179,7 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
+
         async with AsyncExitStack() as resources:
             tutor: Tutor | None = None
             issues = []
@@ -153,17 +200,28 @@ def create_app() -> FastAPI:
                 try:
                     checks()
                     concepts()
+
                     if mode == "scripted":
                         tutor = ScriptedTutor()
 
                     else:
-                        client = resources.enter_context(Client(
-                            vertexai=False, api_key=api_key,
-                            http_options=types.HttpOptions(
-                                timeout=15000, retry_options=types.HttpRetryOptions(attempts=1),
-                            ),
-                        ))
-                        resources.push_async_callback(client.aio.aclose)
+                        client = resources.enter_context(
+                            Client(
+                                vertexai=False,
+                                api_key=api_key,
+                                http_options=types.HttpOptions(
+                                    timeout=15000,
+                                    retry_options=types.HttpRetryOptions(
+                                        attempts=1
+                                    ),
+                                ),
+                            )
+                        )
+
+                        resources.push_async_callback(
+                            client.aio.aclose
+                        )
+
                         tutor = GeminiTutor(client, model)
 
                 except (
@@ -232,6 +290,7 @@ def create_app() -> FastAPI:
         },
     )
     def readiness(request: Request):
+
         ready = request.app.state.tutor is not None
 
         return JSONResponse(
@@ -268,48 +327,147 @@ def create_app() -> FastAPI:
             },
         },
     )
-    async def chat(request: ChatRequest, http_request: Request,
-             tutor: Annotated[Tutor | None, Depends(get_tutor)]) -> ChatResponse | JSONResponse:
+    async def chat(
+        request: ChatRequest,
+        http_request: Request,
+        tutor: Annotated[Tutor | None, Depends(get_tutor)],
+    ) -> ChatResponse | JSONResponse:
+
         if tutor is None:
-            issue = next(iter(http_request.app.state.issues), {
-                "code": "setup_error", "message": "Tutor setup is unavailable.",
-            })
-            return JSONResponse(status_code=503, content={
-                "detail": issue["message"],
-                "error": {"code": issue["code"], "retryable": False, "retry_after_seconds": 0},
-            })
+
+            issue = next(
+                iter(http_request.app.state.issues),
+                {
+                    "code": "setup_error",
+                    "message": "Tutor setup is unavailable.",
+                },
+            )
+
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "detail": issue["message"],
+                    "error": {
+                        "code": issue["code"],
+                        "retryable": False,
+                        "retry_after_seconds": 0,
+                    },
+                },
+            )
+
         try:
+
             history: list[TutorMessage] = [
-                {"role": message.role, "content": message.content}
+                {
+                    "role": message.role,
+                    "content": message.content,
+                }
                 for message in request.messages
             ]
-            assessment = request.assessment.model_dump() if request.assessment else None
-            state = teaching_state(history, request.topic, assessment) if request.topic else None
-            context = {"topic": request.topic, "teaching": state, "assessment": assessment} if request.topic else {}
+
+            assessment = (
+                request.assessment.model_dump()
+                if request.assessment
+                else None
+            )
+
+            topic = request.topic
+
+            state = (
+                teaching_state(history, topic, assessment)
+                if topic is not None
+                else None
+            )
+
             agent = None
             execution = None
+
             if request.learning_goal is not None:
-                goal_context = {"learning_goal": request.learning_goal,
-                    "current_concept": request.current_concept, "previous_action": request.previous_action}
-                if request.agent_mode == 'tools':
-                    runner = scripted_agent if tutor.decision_source == 'scripted' else run_agent
-                    execution = await runner(tutor, history, difficulty=request.difficulty, topic=request.topic,
-                        context=goal_context, assessment=assessment,
-                        practice=request.practice.model_dump() if request.practice else None)
+
+                # ChatRequest validates that a learning goal
+                # has a selected topic.
+                assert topic is not None and state is not None
+
+                goal_context = {
+                    "learning_goal": request.learning_goal,
+                    "current_concept": request.current_concept,
+                    "previous_action": request.previous_action,
+                }
+
+                if request.agent_mode == "tools":
+
+                    runner = (
+                        scripted_agent
+                        if tutor.decision_source == "scripted"
+                        else run_agent
+                    )
+
+                    execution = await runner(
+                        tutor,
+                        history,
+                        difficulty=request.difficulty,
+                        topic=topic,
+                        context=goal_context,
+                        assessment=assessment,
+                        practice=(
+                            request.practice.model_dump()
+                            if request.practice
+                            else None
+                        ),
+                    )
+
                     decision = execution.decision
+
                 else:
-                    decision = await run_in_threadpool(tutor.decide, history, difficulty=request.difficulty,
-                        topic=request.topic, assessment=assessment, context=goal_context)
+
+                    decision = await run_in_threadpool(
+                        tutor.decide,
+                        history,
+                        difficulty=request.difficulty,
+                        topic=topic,
+                        assessment=assessment,
+                        context=goal_context,
+                    )
+
                 reply = decision.reply
-                state["stage"] = stage_for(decision.action, history)
+
+                state["stage"] = stage_for(
+                    decision.action,
+                    history,
+                )
+
                 if execution and execution.assessment_result:
-                    state['stage'] = execution.assessment_result['stage']
-                    state['concept_id'] = execution.assessment_result['check_id']
-                agent = AgentState(goal=request.learning_goal, concept=decision.concept,
-                    action=decision.action, source=tutor.decision_source)
+                    state["stage"] = execution.assessment_result["stage"]
+                    state["concept_id"] = execution.assessment_result["check_id"]
+
+                agent = AgentState(
+                    goal=request.learning_goal,
+                    concept=decision.concept,
+                    action=decision.action,
+                    source=tutor.decision_source,
+                )
+
+            elif topic is not None:
+
+                reply = await run_in_threadpool(
+                    tutor.reply,
+                    history,
+                    difficulty=request.difficulty,
+                    topic=topic,
+                    teaching=state,
+                    assessment=assessment,
+                )
+
             else:
-                reply = await run_in_threadpool(tutor.reply, history, difficulty=request.difficulty, **context)
+
+                reply = await run_in_threadpool(
+                    tutor.reply,
+                    history,
+                    difficulty=request.difficulty,
+                )
+
         except TutorUnavailableError as error:
+
             logger.warning(
                 "Tutor request failed: %s",
                 error.code,
@@ -331,11 +489,36 @@ def create_app() -> FastAPI:
                     },
                 },
             )
-        return ChatResponse(reply=reply, teaching=TeachingState(**state) if state else None, agent=agent,
-            check=execution.check if execution else None,
-            assessment_result=execution.assessment_result if execution else None,
-            progress_events=execution.progress_events if execution else None,
-            run=execution.run if execution else None)
+
+        return ChatResponse(
+            reply=reply,
+            teaching=(
+                TeachingState.model_validate(state)
+                if state
+                else None
+            ),
+            agent=agent,
+            check=(
+                execution.check
+                if execution
+                else None
+            ),
+            assessment_result=(
+                execution.assessment_result
+                if execution
+                else None
+            ),
+            progress_events=(
+                execution.progress_events
+                if execution
+                else None
+            ),
+            run=(
+                execution.run
+                if execution
+                else None
+            ),
+        )
 
     @application.get("/api/checks/{topic}")
     def get_checks(topic: Topic):
@@ -352,6 +535,7 @@ def create_app() -> FastAPI:
 
     # Register the frontend after the API routes so they take precedence.
     if (FRONTEND_DIST / "index.html").is_file():
+
         application.mount(
             "/",
             StaticFiles(
