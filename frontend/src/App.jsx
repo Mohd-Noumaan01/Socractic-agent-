@@ -97,6 +97,7 @@ export default function App() {
     : connection.mode === 'live' ? 'Live tutor' : connection.mode === 'scripted' ? 'Scripted practice' : 'Mock practice';
   const topicProgress = progressSummary(notebook);
   const savedChats = [...notebook.conversations].filter(hasContent).sort((a, b) => b.updatedAt - a.updatedAt);
+  const latestChat = savedChats[0];
   const matchingChats = savedChats.filter((chat) => `${chatTitle(chat)} ${chat.messages.map(({ content }) => content).join(' ')}`.toLowerCase().includes(search.toLowerCase()));
   const missingChat = route.page === 'chat' && route.chatId && !notebook.conversations.some(({ id }) => id === route.chatId);
   const page = missingChat ? 'not-found' : route.page;
@@ -451,7 +452,7 @@ export default function App() {
   function conversationOptions() {
     return <div className="conversation-options">
       <label className="select-pill"><span>Topic</span><select aria-label="Topic" value={exerciseId ?? ''} disabled={busy} onChange={(event) => selectTopic(event.target.value)}><option value="">No topic selected</option>{exercises.map(({ id, topic }) => <option key={id} value={id}>{topic}</option>)}</select></label>
-      <label className="select-pill"><span>Response style</span><select aria-label="Response style" value={difficulty} disabled={busy} onChange={changeDifficulty}>{difficultyLevels.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}</select></label>
+      <label className="select-pill"><span>Explanation level</span><select aria-label="Explanation level" value={difficulty} disabled={busy} onChange={changeDifficulty}>{difficultyLevels.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}</select></label>
     </div>;
   }
 
@@ -603,14 +604,19 @@ export default function App() {
       {page === 'dashboard' && <div className="dashboard-scroll"><div className="dashboard-content">
         <header className="dashboard-lead">
           <h1>Learn Python by thinking it through</h1>
-          <p>Predict what Python will do, explain why, and ask for a hint.</p>
+          <p>Ask a question below, or choose a topic to get an overview.</p>
         </header>
+        {latestChat && <section className="dashboard-continue" aria-labelledby="continue-learning-title">
+          <div><h2 id="continue-learning-title">Continue learning</h2><p>{chatTitle(latestChat)}</p></div>
+          <button className="secondary-button" type="button" onClick={() => reopenChat(latestChat.id)}>Resume chat<Icon name="chat" size={16} /></button>
+        </section>}
         <div className="dashboard-primary">
           <section className="dashboard-ask" aria-label="Ask a Python question">
             {composer()}
             <button className="quiet-button" type="button" onClick={askAboutCode}><Icon name="code" size={18} />Ask about code</button>
           </section>
-          <aside className={`dashboard-example${isPractice ? ' practice-example' : ''}`} aria-label="Practice example">
+          <aside className={`dashboard-example${isPractice ? ' practice-example' : ''}`} aria-label="Optional Python example">
+            <p className="example-label">Optional example</p>
             <ExerciseReference key={featuredExercise.id} exercise={featuredExercise}>
               {isPractice ? practiceAction(featuredExercise) :
                 <button className="secondary-button" type="button" onClick={() => useStarter(featuredExercise.starter, featuredExercise.id)}>Load {featuredExercise.topic.toLowerCase()} starter</button>}
@@ -624,12 +630,13 @@ export default function App() {
             {exercises.map((item) => <a href={'#/topics/' + item.id} key={item.id}>
               <Icon name={topicIcons[item.id]} size={20} /><strong>{item.topic}</strong>
               <span>{topicOverviews[item.id].description}</span>
+              <span className="topic-overview-link">View overview <span aria-hidden="true">→</span></span>
             </a>)}
           </div>
         </section>
         <section className="dashboard-section" aria-labelledby="dashboard-recent">
           <div className="section-heading"><h2 id="dashboard-recent">Recent conversations</h2><a className="text-link" href="#/history">Open saved chats</a></div>
-          {savedChats.length ? chatList(savedChats.slice(0, 3)) : <p>Your next good question starts a conversation.</p>}
+          {savedChats.length ? chatList(savedChats.slice(0, 3)) : <p>Your chats are saved automatically and will appear here.</p>}
         </section>
         </div>
       </div></div>}
@@ -657,7 +664,7 @@ export default function App() {
               <summary><Icon name="sliders" size={16} />Chat options</summary>
               <div className="chat-disclosure">{conversationOptions()}<p>Changing topic opens a new conversation.</p>{learningGoalControls()}</div>
             </details>}
-            {!compactChat && <span className="chat-style">Response style: {selectedLevel.label}</span>}
+            {!compactChat && <span className="chat-style">Explanation level: {selectedLevel.label}</span>}
             {exercise ? guideLink() : <a className="text-link topic-guide-link" href="#/topics"><Icon name="book" size={16} />Browse topics</a>}
           </div>
         </div>

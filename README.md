@@ -100,8 +100,7 @@ scripted exercises are retained for compatibility with earlier chats and tests;
 live Gemini supports the student's own questions.
 Shared exercise content lives in `demo/exercises.json`. The original range demo
 fixture and the `POST /api/chat` messages/reply contract remain supported.
-Project-specific teaching instructions live in `tutor/`; `docs/` contains generic
-reusable templates.
+Project-specific teaching instructions live in `tutor/`. The six [reusable tutor templates](docs/Prd.md) cover programming-language, natural-language, and other subject tutors without requiring this project's stack. Project-specific design references and infographics live in [project-notes](project-notes/README.md).
 
 Run the app from the repository root:
 

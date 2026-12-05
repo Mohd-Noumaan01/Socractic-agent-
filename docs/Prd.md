@@ -1,102 +1,126 @@
-# Product Requirements Document - Reusable Template
+# Product Requirements: Reusable Tutor Template
 
-Status: TEMPLATE - replace placeholders and agree on requirements before delivery.
+Status: TEMPLATE. Replace bracketed values, choose the required features, and agree
+on acceptance criteria before implementation. This document describes a product
+to build; it does not claim that any feature already exists.
 
-## Document information
+## 1. How to use this documentation pack
 
-- Product: [PRODUCT_NAME]
-- Product owner: [OWNER]
-- Contributors and reviewers: [ROLES_OR_NAMES]
-- Version and date: [VERSION_AND_DATE]
-- Decision status: [DRAFT_REVIEWED_OR_APPROVED]
-- Target release: [RELEASE_OR_DATE_IF_AGREED]
+Use these files together, in this order:
 
-## Problem and users
+1. [Prd.md](Prd.md): define the learners, learning outcomes, and scope.
+2. [system prompt.md](system%20prompt.md): configure the tutor's teaching behavior.
+3. [architecture.md](architecture.md): choose components, contracts, and storage.
+4. [agents.md](agents.md): assign implementation responsibilities and tool boundaries.
+5. [security.md](security.md): define data handling and security controls.
+6. [Testing.md](Testing.md): verify the agreed behavior and teaching quality.
 
-Describe [USER_PROBLEM], how users handle it today, and the evidence that it
-matters. Identify [PRIMARY_USERS], their context, constraints, and accessibility
-needs. Distinguish validated findings from assumptions needing research.
+The pack supports a programming-language tutor, a natural-language tutor, or a
+subject tutor that explains material in one or more languages. It does not require
+a particular programming language, framework, model provider, or hosting service.
+Documentation supplies a specification; a working tutor still needs implementation,
+appropriate learning material, configuration, and validation.
 
-## Desired outcome
+## 2. Define the tutor
 
-Explain the user benefit and the smallest useful outcome. Define measurable
-success without inventing targets or assuming existing capabilities.
+Keep these three choices separate:
 
-| Metric | Definition | Baseline | Target | Measurement and owner |
+| Choice | Meaning | Configuration |
+| --- | --- | --- |
+| Learning domain | What the learner studies: a programming language, a natural language, or another subject | [LEARNING_DOMAIN] |
+| Teaching language | The language used for explanations and feedback | [DEFAULT_TEACHING_LANGUAGE] and [SUPPORTED_TEACHING_LANGUAGES] |
+| Implementation language | The technology used to build the application | [IMPLEMENTATION_CHOICES] in the architecture |
+
+For example, a tutor might teach a programming language through a learner's local
+language, or teach a new spoken language while explaining grammar in another.
+Supporting every possible domain or language is not implied: list the supported
+combinations and test each promised combination.
+
+| Setting | Value to agree |
+| --- | --- |
+| Product name and owner | [TUTOR_NAME], [OWNER] |
+| Learners and learning context | [TARGET_LEARNERS] |
+| Supported topics and prerequisites | [SUPPORTED_TOPICS], [PREREQUISITES] |
+| Levels and their meaning | [SUPPORTED_LEVELS] |
+| Teaching method | [TEACHING_STYLE]: guided questioning, direct explanation, or a defined combination |
+| Input and output modes | [ENABLED_MODALITIES]: text; add speech, images, or files only if required |
+| Trusted material and reviewers | [APPROVED_SOURCES], [CONTENT_OWNER] |
+| Data and access policy | [DATA_POLICY], [ACCESS_POLICY] |
+| Release scope, constraints, and status | [RELEASE_SCOPE], [CONSTRAINTS], [DECISION_STATUS] |
+
+## 3. Learner problem and outcomes
+
+Describe [LEARNER_PROBLEM] using interviews, classroom observations, or other
+evidence. Identify what learners should be able to explain or do after a session.
+Separate a pleasant conversation from demonstrated learning.
+
+| Outcome or metric | Evidence | Baseline | Agreed target | Owner |
 | --- | --- | --- | --- | --- |
-| [METRIC] | [WHAT_COUNTS] | [KNOWN_VALUE_OR_UNKNOWN] | [AGREED_TARGET] | [METHOD_OWNER] |
+| [LEARNING_OUTCOME] | [TRANSFER_TASK_OR_RUBRIC] | [KNOWN_OR_UNKNOWN] | [TARGET] | [OWNER] |
+| Usability | [COMPLETED_LEARNER_JOURNEY] | [BASELINE] | [TARGET] | [OWNER] |
+| Reliability | [SUCCESS_RATE_AND_RESPONSE_TIME_MEASURE] | [BASELINE] | [TARGET] | [OWNER] |
 
-## Scope
+Set measurable targets before evaluation. Do not equate message count, time spent,
+or a model's claim of understanding with mastery.
 
-- In scope for this release: [FEATURES_AND_SUPPORTED_USERS]
-- Out of scope: [EXPLICIT_EXCLUSIONS]
-- Assumptions: [ASSUMPTIONS_TO_VALIDATE]
-- Constraints: [TIME_COST_PLATFORM_DATA_OR_POLICY_CONSTRAINTS]
+## 4. Core learner journeys
 
-## User journeys
+1. **Begin naturally:** ask a question or optionally choose a topic, teaching
+   language, level, and learning goal. Avoid unnecessary setup before useful help.
+2. **Explore a topic:** receive a short, readable overview with key ideas and uses.
+   Opening a topic must not force an exercise or a scored check.
+3. **Work through confusion:** explain an attempt, receive suitable guidance, and
+   ask for a hint or a fuller explanation when needed.
+4. **Choose a check:** explicitly open an optional understanding check, answer it,
+   and receive feedback grounded in the submitted answer and the marking method.
+5. **Continue learning:** resume supported saved work and review a specific concept
+   needing attention, if persistence and progress are in scope.
 
-For each primary journey, document:
+Define loading, empty, unsupported-language, validation, error, retry, cancellation,
+and recovery states for every applicable journey. Changing a setting must not
+silently erase completed work; document [TOPIC_CHANGE_POLICY].
 
-1. User goal and preconditions.
-2. Entry point and user action.
-3. Expected system behavior and visible feedback.
-4. Success outcome.
-5. Empty, loading, validation, failure, retry, cancellation, and recovery states
-   where applicable.
+## 5. Functional requirements
 
-Journey template: As [USER], I want [ACTION], so that [BENEFIT].
+Adapt priorities and acceptance evidence; mark excluded features explicitly.
 
-## Functional requirements
+| ID | Requirement | Observable acceptance evidence |
+| --- | --- | --- |
+| TUT-01 | Keep domain, teaching language, learner level, and goal distinct in session context | A learner can study the same concept at different levels and in supported teaching languages |
+| TUT-02 | Explain a selected topic before optional practice | Opening a topic shows an overview without submitting an answer or recording a check |
+| TUT-03 | Match vocabulary, pacing, examples, and detail to the selected level | Reviewed samples satisfy the level rubric without changing factual correctness |
+| TUT-04 | Interpret follow-ups using the current goal and conversation | An ambiguous request such as "explain that again" remains relevant |
+| TUT-05 | Provide useful guidance and increasingly specific hints | A stuck learner gets a new helpful step; a requested explanation is not withheld by an endless question loop |
+| TUT-06 | Make formal checks optional and grade only actual submissions | Closing a check records no attempt; grades agree with an answer key or documented rubric |
+| TUT-07 | Base progress on evidence and make review actionable | Feedback distinguishes discussion, attempts, demonstrated concepts, and unverified mastery |
+| TUT-08 | Preserve required work under the selected storage policy | Save, resume, export, reset, and deletion behave as documented; failures do not falsely claim a save |
+| TUT-09 | Enforce permissions if tools or an agent loop are enabled | Unknown tools, invalid arguments, fabricated answers, and unbounded execution are rejected |
+| TUT-10 | Handle failures without duplicating completed work | A retry or cancelled request does not add duplicate replies, grades, or progress |
+| TUT-11 | Explain limits and uncertainty honestly | The tutor distinguishes sourced facts, suggestions, actual tool results, and unsupported capabilities |
+| TUT-12 | Support the promised language combinations accessibly | Text direction, formatting, examples, and feedback remain usable in the tested languages |
 
-Replace the rows below with concrete, testable requirements. Priorities and owners
-must be agreed by the team rather than assumed.
+For natural-language teaching, define which grammar, vocabulary, pronunciation, or
+communication skills are assessed. For programming-language teaching, define code
+versions and whether code is discussed, analyzed, or actually executed. Never
+imply execution when the application only explains code.
 
-| ID | Requirement | Priority | Acceptance evidence | Owner |
+## 6. Optional capabilities
+
+Choose only what serves the learning outcomes: speech, pronunciation feedback,
+retrieval over approved materials, code execution in an isolated environment,
+teacher review, accounts, cross-device history, or additional assessment methods.
+Each selected capability needs an owner, privacy rules, failure behavior, and
+acceptance evidence. No multi-agent framework or database is mandatory.
+
+## 7. Delivery decisions
+
+Record [PERFORMANCE_TARGETS], [SUPPORTED_DEVICES], [ACCESSIBILITY_TARGET],
+[RUN_LIMITS], costs, release checks, and operational ownership. Link requirements
+to the scenarios in [Testing.md](Testing.md).
+
+| Open question or risk | Impact | Decision or evidence needed | Owner | Status |
 | --- | --- | --- | --- | --- |
-| FR-01 | [CORE_USER_ACTION_AND_EXPECTED_RESULT] | [PRIORITY] | [OBSERVABLE_CHECK] | [OWNER] |
-| FR-02 | [INPUT_VALIDATION_AND_USER_FEEDBACK] | [PRIORITY] | [INVALID_INPUT_CHECK] | [OWNER] |
-| FR-03 | [FAILURE_AND_RECOVERY_BEHAVIOR] | [PRIORITY] | [FAILURE_RETRY_CHECK] | [OWNER] |
+| [QUESTION_OR_RISK] | [IMPACT] | [NEXT_ACTION] | [OWNER] | [STATUS] |
 
-## Nonfunctional requirements
-
-Set justified targets and verification methods for applicable areas:
-
-- Performance: [LATENCY_LOAD_AND_MEASUREMENT]
-- Reliability: [AVAILABILITY_RECOVERY_AND_FAILURE_EXPECTATIONS]
-- Accessibility and usability: [SUPPORTED_INTERACTIONS_AND_REVIEW_METHOD]
-- Compatibility: [BROWSERS_DEVICES_AND_ENVIRONMENTS]
-- Security and privacy: [DATA_ACCESS_RETENTION_AND_REQUIRED_CONTROLS]
-- Maintainability and operations: [DOCUMENTATION_OBSERVABILITY_AND_SUPPORT]
-- AI quality, if applicable: [BEHAVIOR_CRITERIA_EVALUATION_SET_AND_LIMITATIONS]
-
-Do not include an AI model, database, account system, or hosting requirement unless
-the product needs it and the team has accepted that scope.
-
-## Interfaces and dependencies
-
-Record external services, shared API contracts, configuration, data sources,
-dependency owners, and availability assumptions. Provide examples or schemas
-needed for independent development. Specify how teams test when a dependency is
-unavailable and how mock behavior is distinguished from live behavior.
-
-## Delivery and acceptance
-
-| Milestone | Deliverable | Exit criteria | Owner | Target |
-| --- | --- | --- | --- | --- |
-| [MILESTONE] | [REVIEWABLE_RESULT] | [TESTABLE_CRITERIA] | [OWNER] | [AGREED_DATE] |
-
-Release readiness includes verified acceptance criteria, appropriate integration
-checks, documented setup, known limitations, and agreed operational ownership.
-Define rollout and rollback steps where deployment is part of the release.
-
-## Risks and open questions
-
-| Item | Impact | Decision or mitigation needed | Owner | Status |
-| --- | --- | --- | --- | --- |
-| [RISK_OR_QUESTION] | [IMPACT] | [NEXT_ACTION] | [OWNER] | [STATUS] |
-
-## Change history
-
-Record material changes to scope, acceptance criteria, and decisions with a date,
-reason, and reviewer. Keep this document aligned with the architecture and actual
-release behavior; planned features must remain distinguishable from delivered ones.
+Maintain a dated change history. Keep planned, implemented, and verified behavior
+distinct throughout this documentation pack.

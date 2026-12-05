@@ -99,10 +99,16 @@ h3 { font-size: 1rem; line-height: 1.45; }
 .dashboard-lead { margin-bottom: 24px; }
 .dashboard-lead h1 { max-width: 32ch; }
 .dashboard-lead p, .dashboard-section > p, .page-intro { margin-top: 8px; color: var(--text-secondary); max-width: 68ch; }
+.dashboard-continue { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; margin-bottom: 24px; padding: 16px; border: 1px solid var(--control-border); border-radius: var(--radius-panel); background: var(--surface); }
+.dashboard-continue > div { flex: 1 1 240px; min-width: 0; }
+.dashboard-continue h2 { font-size: 1.125rem; }
+.dashboard-continue p { margin-top: 4px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.dashboard-continue button { flex: 0 0 auto; }
 .dashboard-primary, .dashboard-library { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 36%); gap: clamp(20px,2.4vw,38px); align-items: start; }
 .dashboard-ask > .quiet-button { margin-top: 8px; }
 .dashboard-ask .composer-bottom { justify-content: flex-end; }
 .dashboard-example { min-width: 0; padding: clamp(14px,2vw,24px); border-radius: var(--radius-panel); background: linear-gradient(145deg, var(--surface), var(--hint-surface)); border: 1px solid var(--rule); }
+.example-label { margin-bottom: 10px; color: var(--text-secondary); font-size: .8125rem; font-weight: 650; }
 .practice-example { background: linear-gradient(145deg, var(--surface), var(--navigation-soft)); }
 .practice-example .exercise-reference > p { color: var(--text); font-size: 1rem; }
 .practice-start { margin-top: 2px; }
@@ -117,6 +123,8 @@ h3 { font-size: 1rem; line-height: 1.45; }
 .topic-shortcuts a:hover { background: var(--surface); }
 .topic-shortcuts svg { color: var(--accent-ink); }
 .topic-shortcuts span { grid-column: 2; color: var(--text-secondary); font-size: .875rem; line-height: 1.5; }
+.topic-shortcuts .topic-overview-link { color: var(--accent-ink); font-weight: 650; text-decoration: underline; text-underline-offset: .2em; }
+.topic-shortcuts .topic-overview-link > span { color: inherit; }
 
 .text-link { color: var(--accent-ink); text-decoration: underline; text-underline-offset: .24em; text-decoration-thickness: 1px; font-size: .875rem; font-weight: 650; }
 .text-link:hover { color: var(--accent-pressed); }

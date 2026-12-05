@@ -1,100 +1,127 @@
-# Security - Reusable Template
+# Security and Privacy: Reusable Tutor Template
 
-Status: TEMPLATE - adapt to actual assets, data, threats, and deployment.
+Status: TEMPLATE. Adapt to the deployment, learners, enabled capabilities, and
+applicable policies. This checklist is not a security certification, legal opinion,
+or evidence that controls have been implemented.
 
-This document is a baseline for planning and review. It does not establish that a
-system is secure, compliant, or audited. Record implementation evidence before
-marking a control complete.
+## 1. Scope and owners
 
-## Scope and ownership
+Record [TUTOR_NAME], [ENVIRONMENTS], [SECURITY_OWNER], [CONTENT_OWNER],
+[PRIVATE_REPORTING_CHANNEL], [DATA_POLICY], [ACCESS_POLICY], and [REVIEW_DATE].
+Identify approved model, speech, storage, and other service providers and exactly
+what data each receives. Include any classroom, organizational, age-related, or
+jurisdiction-specific requirements under [APPLICABLE_POLICIES] for owner review.
 
-- System and environments: [SYSTEM_AND_ENVIRONMENTS]
-- Security owner: [ROLE_OR_TEAM]
-- Private reporting channel: [APPROVED_SECURITY_CONTACT]
-- Data processed: [DATA_TYPES_AND_SENSITIVITY]
-- External services and model providers: [PROVIDERS_AND_DATA_SHARED]
-- Review date and next review: [DATES]
+The learning domain and teaching language do not change the need to protect data.
+Assess risks for every enabled language, modality, and deployment rather than
+assuming one language's tests cover all supported interactions.
 
-## Threat assessment
+## 2. Data inventory and trust boundaries
 
-Identify assets, entry points, trust boundaries, permitted users, and plausible
-misuse. Consider unauthorized access, secret disclosure, malicious input,
-cross-user data exposure, dependency compromise, resource exhaustion, and
-unintended external actions. For AI features, include prompt injection, unsafe
-tool use, and leakage through model inputs or outputs.
+| Data or asset | Decisions to document |
+| --- | --- |
+| Questions, code, and learning goals | Necessity, ownership, provider sharing, logging, retention, and deletion |
+| Answers, grades, and learning evidence | Authorized readers/writers, integrity, correction, review, and retention |
+| Session or account identifiers | Authentication needs, expiry, isolation, and safe handling |
+| Audio, images, and attachments, if enabled | Consent, limits, processing location, accessibility alternatives, and deletion |
+| Approved teaching material and answer keys | Licensing/permission, review, versioning, and appropriate access |
+| Credentials, configuration, and backups | Trusted storage, least privilege, rotation, access, and recovery |
 
-| Threat | Affected asset | Mitigation | Verification | Owner and status |
-| --- | --- | --- | --- | --- |
-| [THREAT] | [ASSET] | [CONTROL] | [TEST_OR_EVIDENCE] | [OWNER_STATUS] |
+Map boundaries between the interface, trusted service, model provider, tool
+executor, persistence layer, and external integrations. Identifiers and client
+settings are inputs to validate, not proof of authorization.
 
-## Credentials and configuration
+## 3. Threat assessment
 
-- Keep secrets out of source control, browser bundles, shared prompts, and logs.
-- Use approved environment configuration or a secrets manager with restricted access.
-- Commit example configuration with placeholders, never real credentials.
-- Use separate credentials for separate environments and grant minimum privileges.
-- Revoke and rotate exposed credentials; removing a file from the latest commit
-  does not invalidate a leaked credential or remove repository history.
+Choose applicable threats and attach implementation evidence.
 
-## Access and data protection
+| Threat | Example impact | Required control to adapt | Verification |
+| --- | --- | --- | --- |
+| Cross-learner access | One learner sees another's history or grades | Enforce resource ownership at protected service operations | [ISOLATION_TEST] |
+| Prompt injection | A message or lesson document requests new permissions | Treat content as data; enforce tool and access rules outside the model | [INJECTION_CASES] |
+| Fabricated assessment | A model or client supplies a passing result without an answer | Validate the actual submission and approved grading evidence | [GRADING_INTEGRITY_TEST] |
+| Secret or private-data disclosure | Credentials or unnecessary learner content enter a prompt, log, or export | Minimize data; restrict access and redact operational records | [DATA_REVIEW] |
+| Unsafe rendered content | A generated reply runs active browser content | Use safe rendering and constrained attachment handling | [RENDERING_TEST] |
+| Unapproved execution or retrieval | A tool runs code or reads an arbitrary file or destination | Capability allowlists, validated targets, isolation, and limits | [TOOL_BOUNDARY_TEST] |
+| Duplicate or excessive operations | Retries inflate progress or exhaust provider usage | Attempt identifiers, bounded retries, rate and cost limits | [RETRY_AND_BUDGET_TEST] |
+| Compromised content or dependencies | Altered sources produce unsafe or incorrect behavior | Review changes, track versions, restrict deployment access | [REVIEW_EVIDENCE] |
 
-- Define which operations need authentication and enforce authorization for each
-  protected operation and resource on the trusted service.
-- Isolate users and sessions where the system serves multiple users.
-- Collect only necessary data and define retention and deletion behavior.
-- Use protected transport for deployed services and appropriate storage protection.
-- Limit access to backups, logs, and exports as well as the primary data store.
-- Treat browser origin policies such as CORS as browser controls, not authentication.
+## 4. Credentials and access
 
-## Input, output, and integrations
+- Keep secrets out of source control, learner-facing bundles, shared prompts,
+  screenshots, exports, and logs. Provide placeholder-only configuration examples.
+- Use approved secret storage and minimum provider permissions. Separate
+  environments where needed, and revoke exposed credentials promptly. Removing
+  a value from the latest file does not revoke it or erase repository history.
+- Define which operations need authentication and enforce authorization on the
+  trusted service. A local single-user demo and a shared classroom service need
+  different access decisions; record the chosen scope.
+- Protect deployed transport, session handling, stored data, backups, and admin
+  access as appropriate to the threat assessment. CORS is not authentication.
+- Limit collection, sharing, and retention to the learning purpose. Clearly state
+  whether history is local, server-stored, provider-shared, or synchronized.
 
-- Validate types, lengths, formats, and permitted values at service boundaries.
-- Render untrusted output safely; avoid raw HTML or executable output handling.
-- Avoid passing untrusted content directly to shell commands or dynamic queries.
-- Constrain file paths, uploads, outbound destinations, and resource sizes when used.
-- Set appropriate timeouts and usage limits for public or expensive operations.
-- Validate third-party responses before using them in privileged workflows.
+## 5. Model and tool controls
 
-## AI and agent controls, when applicable
+Treat learner input, lesson documents, source code, translations, attachments,
+retrieved passages, and tool output as untrusted content. Test injection attempts
+in supported languages and mixed-language messages. Do not assume translated
+instructions are harmless or that a system prompt prevents all manipulation.
 
-- Treat user input, retrieved content, attachments, and tool results as untrusted.
-- Keep trusted instructions separate from external content, but do not assume
-  separation or a prompt makes injection impossible.
-- Enforce tool permissions and data access outside the model using minimum privileges.
-- Validate tool arguments, resource targets, and outputs before taking action.
-- Require confirmation where the product's action policy calls for it.
-- Send providers only the data they need and review their data-handling configuration.
-- Test attempts to override instructions, extract secrets, or trigger unauthorized tools.
+Define [APPROVED_TOOLS], [ACTION_POLICY], and [RUN_LIMITS] consistently with
+[architecture.md](architecture.md). Validate names, argument schemas, permitted
+resources, outputs, and final responses. Keep ordinary guidance separate from
+authorization to select, submit, grade, execute, publish, or persist an operation.
+Apply the documented consent requirements without allowing the model to grant them.
 
-## Dependencies and operations
+Use the exact submitted answer and a versioned key or rubric. Do not accept an
+authoritative `correct` flag, score, or mastery claim from a client or from model
+text alone. Where model judgment is part of grading, define uncertainty, review,
+and audit evidence. Assessment accuracy and security both require verification.
 
-- Track dependencies and use reproducible versions where supported.
-- Review relevant security updates and dependency changes.
-- Restrict production administration and disable development-only exposure.
-- Record operational events without logging credentials or unnecessary personal content.
-- Define alert ownership, recovery steps, and rollback procedures.
+Bound calls, input/output sizes, wall time, retries, and resource usage. Keep
+partial results from becoming successful progress updates after failure. Reject
+unauthorized requests with safe, useful feedback that does not reveal private
+provider diagnostics or other learners' data.
 
-## Reporting and response
+## 6. Additional capabilities, only when enabled
 
-Report suspected issues through [PRIVATE_REPORTING_CHANNEL]. Include affected
-versions, impact, and safe reproduction details without exposing credentials or
-unnecessary personal data. The owner assesses impact, contains exposure, revokes
-compromised access, fixes the issue, verifies recovery, and records follow-up work.
+- **Code execution:** use an isolated execution service with resource, network,
+  filesystem, and lifetime limits. Never execute learner code in the tutor's
+  trusted application process or an unrestricted shared environment.
+- **Retrieval and uploads:** constrain accepted types, sizes, locations, and
+  outbound destinations. Do not pass arbitrary paths or URLs to privileged tools.
+- **Speech and media:** explain processing and retention, obtain required consent,
+  and avoid collecting identity-related data beyond the agreed learning purpose.
+  Provide a supported alternative when a modality is unavailable.
+- **Exports and sharing:** apply the data policy to downloads, teacher access,
+  backups, and shared links. An export may contain private learner content.
 
-## Release review
+If a capability is excluded, omit its implementation and state the limitation
+honestly. Do not claim to execute, inspect, or validate material that was not
+actually processed by a supported capability.
 
-- [ ] Scope, data flows, and owners are documented.
-- [ ] Applicable access and input controls have verification evidence.
-- [ ] Secrets and sensitive content are excluded from shared artifacts.
-- [ ] Failure, misuse, and cross-user isolation cases are checked where applicable.
-- [ ] Dependency, deployment, incident, and recovery procedures are reviewed.
-- [ ] Outstanding risks have an explicit owner and disposition.
+## 7. Operations and incident response
 
-Mark nonapplicable controls with a reason. Do not claim completion without evidence.
+Track dependency versions and relevant updates. Restrict production access and
+development-only exposure. Record sufficient event metadata to diagnose failures
+without storing credentials or unnecessary conversation content. Define alert,
+backup, rollback, deletion, and recovery ownership where those features apply.
 
-## Reference guidance
+Report suspected incidents through [PRIVATE_REPORTING_CHANNEL] with affected
+versions, impact, and safe reproduction details. The owner assesses the incident,
+contains exposure, revokes compromised access, fixes the cause, verifies recovery,
+and records follow-up work under the applicable response policy.
 
-- [OWASP Secrets Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html)
-- [OWASP LLM Prompt Injection Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html)
+## 8. Release evidence
 
-These references inform the baseline; select controls for the actual system.
+- [ ] Data flows, trust boundaries, and responsible owners are documented.
+- [ ] Applicable identity, ownership, validation, and isolation controls are tested.
+- [ ] Secrets and unnecessary learner data are excluded from shared artifacts.
+- [ ] Tool, grading, retry, and resource boundaries have verification evidence.
+- [ ] Language and modality support matches what was reviewed and tested.
+- [ ] Retention, deletion, reporting, and recovery procedures are documented.
+- [ ] Outstanding risks have an owner and an agreed disposition.
+
+Mark nonapplicable items with a reason. Link evidence to [Testing.md](Testing.md)
+instead of declaring a system secure merely because this file exists.

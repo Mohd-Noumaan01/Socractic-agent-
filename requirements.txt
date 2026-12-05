@@ -1,0 +1,10 @@
+# Python 3.12 or newer.
+# Backend and test dependencies declared in pyproject.toml.
+# Install with: python -m pip install -r requirements.txt
+
+fastapi[standard]>=0.165.1
+google-genai
+httpx>=0.29.0
+
+# Tests
+pytest>=9.2.0
