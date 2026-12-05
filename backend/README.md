@@ -180,7 +180,7 @@ Gemini's system instruction. The selected topic is a context for ambiguous
 questions, not a restriction on other Python questions. Scripted and mock replies
 also use the explicit topic instead of silently defaulting to the range lesson.
 
-Stages are rule-based guidance for the next response: first turn introduces;
+For legacy requests without a learning goal, stages are rule-based guidance for the next response: first turn introduces;
 explicit stuck messages request a hint; follow-up questions clarify; an
 acknowledgement after a correct optional check confirms. Hint counts are derived
 from submitted history, so retries do not advance them. The check UI additionally
@@ -203,6 +203,39 @@ mutable lesson or difficulty state between students.
   topic; client-supplied correctness or grades are not accepted.
 
 Checks are defined in `demo/checks.json` and use deterministic grading. No model
-call is made by loading, skipping, or grading a check. They are optional practice,
+call is made by these direct endpoints. The browser's tool-assisted flow below
+does use model calls in live mode. Checks are optional practice,
 not an authenticated examination system. Mock mode bundles its own copy of the
 practice data, so its answers are not protected examination material.
+
+## Goal-aware agent requests
+
+The browser sends `learning_goal`, topic, difficulty, history, and `agent_mode:
+"tools"` to `POST /api/chat`. Optional prior context uses `current_concept` and
+`previous_action`. Goal-aware requests without tools mode retain the Phase 1
+single-response behavior; requests without a goal retain legacy behavior.
+
+`backend/agent.py` owns the asynchronous Gemini function-call loop, with SDK
+auto-execution disabled. Each turn has at most four model calls, six function
+calls (including finish_teaching), and a 25-second deadline. Each provider call
+has an 8-second timeout and no retries. Unknown operations, invalid arguments,
+repetition and a premature finish fail safely. Original function call IDs and
+model content, including thought signatures, are preserved in the round trip.
+
+`backend/agent_tools.py` validates the allowlisted concept lookup, optional check
+selection, exact-choice grading, staged evidence and final teaching decision.
+Normal chat can only retrieve concept notes and finish. `practice` discriminates
+explicit student operations: `{"intent":"select","avoid_ids":[]}` or
+`{"intent":"submit","check_id":"lists-index","choice_id":"c"}`. IDs must
+belong to the selected topic. The model cannot choose a different submitted answer
+or supply its own score. Selection returns a public curated check; submission
+must grade and stage the current attempt before finishing. Concept notes live in
+`demo/concepts.json` and share identifiers with the check catalog.
+
+Completed tool requests add `run`, `progress_events`, and optional `check` or
+`assessment_result` fields to the response. All progress remains request-local
+until a valid finish; a failed run returns no progress updates. The client verifies
+and persists evidence to the existing browser notebook. No server-side student
+database or authenticated grades are introduced. Scripted mode uses the same
+executor deterministically and reports zero model calls. See the repository
+README for examples and [agent evaluation](../tutor/agent-evaluation.md) for checks.

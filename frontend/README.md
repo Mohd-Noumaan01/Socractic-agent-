@@ -180,3 +180,47 @@ Older notebook records lacking titles, teaching state, evidence, or progress are
 migrated in memory without discarding messages and drafts. Invalid optional
 metadata is omitted rather than trusted. Existing storage-full or blocked-storage
 warnings still apply. The app makes no cloud-sync or verified-grade claim.
+
+## Saved goals and teaching decisions (Phase 1)
+
+The composer includes an editable Learning goal for the current chat (500-character
+limit). The next send uses the trimmed goal, or a topic-based default if blank.
+New chats reset the goal; custom goals and previous conversations remain saved.
+Editing the goal cancels an outstanding request without discarding the draft.
+
+Chat requests send `learning_goal`, `current_concept` and `previous_action` when
+available. The backend selects a bounded teaching action and returns `agent`
+metadata. The UI validates this metadata before adding the completed message pair.
+It displays the action and concept, labels practice decisions, and stores both
+with the conversation. Missing or invalid decisions leave the draft available for
+manual retry. Legacy stored chats gain default goals while preserving messages,
+drafts, topics, difficulty, and practice evidence. Exports include the learning goal.
+
+Model-selected actions never open optional checks or award practice progress on
+their own. Phase 2 below adds explicitly requested check operations.
+
+## Tool-assisted teaching (Phase 2)
+
+The browser uses `agent_mode: "tools"`. The API handles bounded Gemini function
+calls and returns a validated final reply with run metadata. Normal chat never
+accepts a selected quiz or progress event. Opening Check understanding sends a
+`practice.intent: "select"` request, and submitting a choice sends `"submit"` with
+the exact check and choice IDs. The model gets the learning goal, topic, level,
+conversation, previous action and latest checked answer for both operations.
+
+The check panel displays the selected curated question, answer-key feedback, and
+the tutor's explanation. New selections prefer unpassed checks. Retry this check
+keeps the same question; Another check requests a new selection. Live selection
+and grading require Gemini access; scripted/mock mode works without a key.
+
+The client verifies the final run, allowed tools, exact curated check content,
+submitted answer, grade and progress event before committing notebook state.
+Only a successful graded turn changes attempts and review status. Selection,
+closing, cancelled requests and failed runs add no evidence. Failed submissions
+keep the selected choice in the open panel and provide manual retry guidance,
+including the existing provider cooldown. Changes to topic, goal, level or chat
+cancel outstanding operations. Check interactions preserve the normal transcript
+and unsent draft. Existing progress and old notebook records remain supported.
+
+Agent requests time out after 30 seconds; the backend has a 25-second whole-turn
+deadline and smaller per-call limits. Drafts remain saved on failures.

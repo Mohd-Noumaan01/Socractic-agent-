@@ -9,6 +9,8 @@ import { Icon, Orb } from './Icons.jsx';
 import { emptyLearning, progressSummary, recordCheck, recordDiscussion, restoreTeaching, stageLabels } from './practice.js';
 import { UnderstandingCheck } from './UnderstandingCheck.jsx';
 import { LearningProgress } from './LearningProgress.jsx';
+import { actionLabels, learningGoal, restoreAgent } from './agent.js';
+import { validAgentResult } from './agent-results.js';
 
 const topicIcons = { loops: 'loop', lists: 'list', strings: 'text', functions: 'function' };
 const topicTags = { loops: 'One step, then another.', lists: 'Make room for more.', strings: 'A way with words.', functions: 'Small pieces. Big ideas.' };
@@ -169,6 +171,10 @@ export default function App() {
     const nextLevel = event.target.value;
     cancelReply(); setNotebook((current) => updateActive(current, { difficulty: nextLevel }));
   }
+  function changeGoal(value) {
+    cancelReply();
+    setNotebook((current) => updateActive(current, { learningGoal: value, agent: null, teaching: null }));
+  }
   function reopenChat(id) {
     cancelReply(); setNotebook((current) => openChat(current, id));
     navigate(chatHref(id)); focusInput();
@@ -192,11 +198,14 @@ export default function App() {
     setDraft(value); setPending(true); setError(null);
     try {
       setCheckOpen(false);
-      const result = await requestReply(nextMessages, controller.signal, difficulty, exerciseId, active.lastAssessment);
+      const goal = learningGoal(active.learningGoal, exerciseId);
+      const result = await requestReply(nextMessages, controller.signal, difficulty, exerciseId, active.lastAssessment, goal, active.agent);
       if (request.current !== controller) return;
       const teaching = restoreTeaching(result.teaching, exerciseId);
+      const agent = restoreAgent(result.agent, goal);
+      if (!agent || !teaching || !validAgentResult(result, exerciseId)) throw new TutorRequestError('The tutor returned an invalid teaching decision. Please retry.', { code: 'invalid_decision' });
       setNotebook((current) => recordDiscussion(updateActive(current, {
-        messages: [...nextMessages, { role: 'assistant', content: result.reply }], draft: '', teaching,
+        messages: [...nextMessages, { role: 'assistant', content: result.reply }], draft: '', teaching, agent, learningGoal: goal,
       }), exerciseId, teaching));
     } catch (failure) {
       if (request.current !== controller) return;
@@ -223,9 +232,43 @@ export default function App() {
     finally { if (url) setTimeout(() => URL.revokeObjectURL(url), 1000); }
   }
 
-  function completeCheck(result) {
+  async function runPractice(practice, signal) {
+    if (request.current || signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    signal?.addEventListener('abort', abort, { once: true });
+    request.current = controller; setPending(true); setError(null);
     const chatId = notebook.activeId;
-    setNotebook((current) => recordCheck(current, result, chatId));
+    const goal = learningGoal(active.learningGoal, exerciseId);
+    const content = practice.intent === 'select' ? 'I would like an optional understanding check.'
+      : `For optional check ${practice.check_id}, I chose answer ${practice.choice_id}.`;
+    try {
+      const result = await requestReply([...messages, { role: 'user', content }], controller.signal,
+        difficulty, exerciseId, active.lastAssessment, goal, active.agent, practice);
+      if (request.current !== controller || controller.signal.aborted || signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
+      const agent = restoreAgent(result.agent, goal);
+      const teaching = restoreTeaching(result.teaching, exerciseId);
+      if (!agent || !teaching || !validAgentResult(result, exerciseId, practice)) {
+        throw new TutorRequestError('The tutor returned an invalid teaching result. Please retry.', { code: 'invalid_tool' });
+      }
+      setNotebook((current) => {
+        if (current.activeId !== chatId) return current;
+        const updated = updateActive(current, { agent, teaching, learningGoal: goal });
+        return result.assessment_result ? recordCheck(updated, result.assessment_result, chatId) : updated;
+      });
+      return result;
+    } finally {
+      signal?.removeEventListener('abort', abort);
+      if (request.current === controller) { request.current = null; setPending(false); }
+    }
+  }
+  async function loadAgentCheck(avoidIds, signal) {
+    const result = await runPractice({ intent: 'select', avoid_ids: avoidIds }, signal);
+    return { checks: [result.check], reply: result.reply };
+  }
+  async function submitAgentCheck(checkId, choiceId, signal) {
+    const result = await runPractice({ intent: 'submit', check_id: checkId, choice_id: choiceId }, signal);
+    return { ...result.assessment_result, tutor_reply: result.reply };
   }
 
   function submit(event) { event.preventDefault(); sendMessage(draft); }
@@ -237,6 +280,12 @@ export default function App() {
     return <form className="composer" onSubmit={submit}>
       {(saveWarning || initial.warning) && <p className="storage-warning" role="status">{saveWarning || initial.warning}</p>}
       {error && <div className="composer-error"><p role="alert">{error.message}</p>{error.retryable && <button className="retry" type="submit" disabled={pending || retryDelay > 0 || !draft.trim()}>{retryDelay > 0 ? `Retry in ${retryDelay}s` : 'Retry'}</button>}</div>}
+      <label className="learning-goal" htmlFor="learning-goal"><span>Learning goal <small>for this chat</small></span>
+        <input id="learning-goal" maxLength={500} value={active.learningGoal} onChange={(event) => changeGoal(event.target.value)}
+          placeholder={learningGoal(null, exerciseId)} aria-describedby="goal-help" /></label>
+      <p className="goal-help" id="goal-help">Tell the tutor what you want to understand. Changes apply to your next reply.</p>
+      {active.agent && <div className="agent-context" aria-label="Teaching approach"><span>{actionLabels[active.agent.action]}</span>
+        <span>Current idea: {active.agent.concept}</span>{active.agent.source !== 'model' && <small>Practice decision</small>}</div>}
       <div className="composer-box">
         <Icon name="sparkle" size={24} />
         <label className="sr-only" htmlFor="student-message">Your Python question or code</label>
@@ -291,7 +340,8 @@ export default function App() {
 
       {page === 'chat' && <><div className="chat-context"><span><Icon name={topicIcons[exerciseId]} size={17} />{exercise.topic}<span className="context-separator">/</span>{selectedLevel.label}</span><span className="teaching-stage" role="status">{stageLabels[checkOpen ? checkStage : active.teaching?.stage || (messages.length ? 'clarification' : 'introduction')]}</span><a href={`#/topics/${exerciseId}`}>Topic guide</a></div><div className="chat-scroll" ref={conversation}><div className="chat-width">{messages.length === 0 && !pending && <div className="chat-empty"><Orb /><span className="eyebrow">LET'S THINK IT THROUGH</span><h1>What's on your mind?</h1><p>Ask about {exercise.topic.toLowerCase()}, share a Python snippet,<br />or tell me where you're stuck.</p><div className="starter-prompts"><button onClick={() => { setDraft(exercise.starter); focusInput(); }}>Explore a {exercise.topic.toLowerCase()} example</button><button onClick={() => { setDraft(`Can you help me understand ${exercise.topic.toLowerCase()} in Python?`); focusInput(); }}>Help me understand the basics</button></div></div>}<ol className="transcript" role="log" aria-label="Conversation">{messages.map(({ role, content }, index) => <li key={index} className={`message message-${role}`}><span className="message-avatar" aria-hidden="true">{role === 'assistant' ? <Orb small /> : 'Y'}</span><div className="message-body"><div className="message-name">{role === 'assistant' ? 'Socratic tutor' : 'You'}</div><MessageContent content={content} /></div></li>)}</ol>{checkOpen && <UnderstandingCheck key={notebook.activeId} topic={exerciseId} chatId={notebook.activeId}
         passedIds={topicProgress.find((item) => item.topic === exerciseId)?.passedIds || []}
-        onClose={() => setCheckOpen(false)} onResult={completeCheck} onStage={setCheckStage} />}{pending && <div className="typing" role="status"><span /><span /><span />Thinking it through…</div>}</div></div><div className="composer-area">{composer()}</div></>}
+        loadCheck={loadAgentCheck} submitCheck={submitAgentCheck}
+        onClose={() => setCheckOpen(false)} onStage={setCheckStage} />}{pending && !checkOpen && <div className="typing" role="status"><span /><span /><span />Thinking it through…</div>}</div></div><div className="composer-area">{composer()}</div></>}
 
       {page === 'topics' && <div className="page-scroll"><section className="page-width"><span className="eyebrow">A LITTLE CURIOSITY GOES A LONG WAY</span><h1>Your next discovery.</h1><p className="page-intro">Explore the building blocks of Python. Choose a topic,<br />get a feel for it, and bring your questions.</p><div className="topics-grid">{exercises.map((item) => <a className="topic-card" key={item.id} href={`#/topics/${item.id}`}><span className={`topic-symbol topic-${item.id}`}><Icon name={topicIcons[item.id]} size={26} /></span><h2>{item.topic}</h2><p>{topicOverviews[item.id].description}</p><span className="topic-tagline">{topicTags[item.id]}</span><span className="card-action">Explore {item.topic.toLowerCase()}</span></a>)}</div></section></div>}
       {page === 'topic' && <div className="page-scroll"><TopicOverview exercise={exercises.find(({ id }) => id === route.topicId)} onStart={startTopic} /></div>}

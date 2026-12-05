@@ -416,6 +416,13 @@ h1, h2, h3 { font-family: var(--heading); }
 }
 
 /* Learning tools share the existing workspace palette and responsive layout. */
+.learning-goal { display: grid; gap: 6px; margin: 0 0 5px; font-size: 12px; color: #d9e7df; }
+.learning-goal small { color: var(--muted); margin-left: 5px; }
+.learning-goal input { min-width: 0; width: 100%; box-sizing: border-box; border: 1px solid #4a6257; border-radius: 8px; padding: 8px 11px; background: #192321; color: #edf3ef; font: inherit; }
+.learning-goal input:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+.goal-help { font-size: 11px; color: var(--muted); margin: 0 0 9px; }
+.agent-context { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 9px; font-size: 11px; color: #b8d7c8; overflow-wrap: anywhere; }
+.agent-context small { color: var(--muted); }
 .chat-context { flex-wrap: wrap; }
 .teaching-stage { padding: 3px 9px; border: 1px solid #91cbb34d; border-radius: 999px; color: var(--mint); font-size: 11px; }
 .code-block { margin: 10px 0; min-width: 0; }

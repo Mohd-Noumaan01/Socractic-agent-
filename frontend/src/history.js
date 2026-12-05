@@ -1,5 +1,6 @@
 import { exercises } from './learning.js';
 import { isDifficulty } from './difficulty.js';
+import { defaultGoal, learningGoal, restoreAgent } from './agent.js';
 import { emptyLearning, restoreLearning, restoreTeaching, restoreAssessment } from './practice.js';
 
 export const HISTORY_KEY = 'socratic-tutor.history.v1';
@@ -7,6 +8,7 @@ const topics = new Set(exercises.map(({ id }) => id));
 
 export function createChat(exerciseId = exercises[0].id, difficulty = 'easy') {
   return { id: crypto.randomUUID(), exerciseId, difficulty, title: '', teaching: null, lastAssessment: null,
+    learningGoal: defaultGoal(exerciseId), agent: null,
     messages: [], draft: '', updatedAt: Date.now() };
 }
 
@@ -16,7 +18,8 @@ export function createNotebook(exerciseId, difficulty = 'easy') {
 }
 
 export function hasContent(chat) {
-  return chat.messages.length > 0 || Boolean(chat.draft.trim());
+  return chat.messages.length > 0 || Boolean(chat.draft.trim())
+    || Boolean(chat.learningGoal?.trim() && chat.learningGoal.trim() !== defaultGoal(chat.exerciseId));
 }
 
 export function updateActive(notebook, changes) {
@@ -55,7 +58,8 @@ export function renameChat(notebook, id, title) {
 export function exportConversation(chat) {
   const topic = exercises.find(({ id }) => id === chat.exerciseId).topic;
   const title = chatTitle(chat).replace(/[\r\n]/g, ' ');
-  const content = [`# ${title}`, `Topic: ${topic}`, `Response level: ${chat.difficulty}`, '',
+  const content = [`# ${title}`, `Topic: ${topic}`, `Response level: ${chat.difficulty}`,
+    `Learning goal: ${learningGoal(chat.learningGoal, chat.exerciseId).replace(/[\r\n]/g, ' ')}`, '',
     ...chat.messages.flatMap(({ role, content }) => [`## ${role === 'user' ? 'Student' : 'Tutor'}`, '', content, '']),
     ...(chat.draft ? ['## Unsent draft', '', chat.draft, ''] : [])].join('\n');
   const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'conversation';
@@ -87,6 +91,8 @@ export function loadNotebook(getStorage = () => window.localStorage) {
       if (!validChat(chat) || seen.has(chat.id)) continue;
       seen.add(chat.id);
       conversations.push({ id: chat.id, exerciseId: chat.exerciseId, difficulty: chat.difficulty ?? 'easy', draft: chat.draft,
+        learningGoal: learningGoal(chat.learningGoal, chat.exerciseId),
+        agent: restoreAgent(chat.agent, learningGoal(chat.learningGoal, chat.exerciseId)),
         title: typeof chat.title === 'string' ? chat.title.trim().slice(0, 80) : '',
         teaching: restoreTeaching(chat.teaching, chat.exerciseId), lastAssessment: restoreAssessment(chat.lastAssessment, chat.exerciseId),
         updatedAt: chat.updatedAt, messages: chat.messages.map(({ role, content }) => ({ role, content })) });
