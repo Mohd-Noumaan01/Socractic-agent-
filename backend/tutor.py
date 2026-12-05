@@ -192,8 +192,13 @@ class ScriptedTutor:
         text = normalize(messages[-1]["content"])
         exercise = next(
             (item for item in self.exercises if (item["id"] == topic if topic else normalize(item["starter"]) == normalize(messages[0]["content"]))),
-            self.exercises[0],
+            None,
         )
+        if exercise is None:
+            return (
+                "Open-ended Python questions need a live Gemini connection. You can keep this chat "
+                "and try again in live mode, or browse Python topics for a guided practice exercise."
+            )
         responses = {**exercise, **self.levels[difficulty]["replies"].get(exercise["id"], {})}
         all_hints = set(exercise["hints"])
         for level in self.levels.values():

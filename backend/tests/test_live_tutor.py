@@ -69,6 +69,23 @@ def test_live_chat_passes_history_and_teaching_instructions(live_app):
     assert response.json() == {"reply": "Write out the values from 1 up to the stop value."}
 
 
+def test_live_open_chat_passes_a_question_outside_the_builtin_topics(live_app):
+    question = "How do Python decorators work?"
+
+    def respond(request):
+        payload = json.loads(request.content)
+        assert payload["contents"] == [{"role": "user", "parts": [{"text": question}]}]
+        instruction = payload["systemInstruction"]["parts"][0]["text"]
+        assert "any Python topic" in instruction
+        assert "## Selected topic" not in instruction
+        return provider_response("A decorator wraps a function to change or extend its behavior.")
+
+    with TestClient(live_app(respond)) as client:
+        response = client.post("/api/chat", json={"messages": [{"role": "user", "content": question}]})
+    assert response.status_code == 200
+    assert response.json() == {"reply": "A decorator wraps a function to change or extend its behavior."}
+
+
 @pytest.mark.parametrize("failure", ["rate_limit", "timeout", "empty", "incomplete"])
 def test_live_chat_reports_provider_failures(live_app, failure):
     def respond(request):

@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { backendEnvironment, findUv, frontendNeedsInstall, npmCli, projectPython, pythonReady, supportedNode } from './startup.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -10,11 +11,13 @@ const frontend = join(root, 'frontend');
 const vite = join(frontend, 'node_modules', 'vite', 'bin', 'vite.js');
 const windows = process.platform === 'win32';
 const children = new Set();
+const startup = new AbortController();
 let stopping = false;
 
 function stop(exitCode = 0) {
   if (stopping) return;
   stopping = true;
+  startup.abort();
   process.exitCode = exitCode;
   for (const child of children) {
     if (!child.pid) continue;
@@ -82,6 +85,24 @@ async function checkPort(port) {
   });
 }
 
+async function waitForBackend() {
+  const deadline = AbortSignal.any([startup.signal, AbortSignal.timeout(30_000)]);
+  while (!deadline.aborted) {
+    try {
+      const response = await fetch('http://127.0.0.1:8000/health', {
+        signal: AbortSignal.any([deadline, AbortSignal.timeout(1000)]),
+      });
+      const health = response.ok ? await response.json() : null;
+      if (health?.status === 'ok') return true;
+    } catch {
+      // A refused connection is expected while Uvicorn is starting.
+    }
+    await delay(250, undefined, { signal: deadline }).catch(() => {});
+  }
+  if (stopping) return false;
+  throw new Error('The Python tutor did not start within 30 seconds. Check the backend output above, then run npm start again.');
+}
+
 async function main() {
   if (!supportedNode()) throw new Error('Use Node.js 22.12 or newer, then run npm start.');
   if (process.argv.slice(2).some((arg) => arg !== '--scripted')) throw new Error('Supported option: npm start -- --scripted');
@@ -113,12 +134,13 @@ async function main() {
     '--host', '127.0.0.1', '--port', '8000',
   );
 
-  console.log('Starting the Socratic Tutor frontend and backend.');
-  console.log('Open http://127.0.0.1:5173 | API docs: http://127.0.0.1:8000/docs');
+  console.log('Starting the Python tutor...');
   console.log('Press Ctrl+C to stop both servers.');
   if (!hasEnv && env.TUTOR_MODE === 'scripted') console.log('No root .env found; starting scripted practice. Use .env.example to configure Gemini when ready.');
   launch('Backend', python, backendArgs, root, env);
-  if (!stopping) launch('Frontend', process.execPath, [vite, '--host', '127.0.0.1'], frontend);
+  if (!(await waitForBackend()) || stopping) return;
+  launch('Frontend', process.execPath, [vite, '--host', '127.0.0.1'], frontend);
+  console.log('Open http://127.0.0.1:5173 | API docs: http://127.0.0.1:8000/docs');
 }
 
 main().catch((error) => {

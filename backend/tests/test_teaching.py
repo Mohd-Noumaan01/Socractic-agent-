@@ -36,6 +36,13 @@ def test_legacy_request_response_remains_supported(client):
     assert set(response.json()) == {'reply'}
 
 
+def test_open_question_in_scripted_mode_does_not_start_a_loops_exercise(client):
+    response = client.post('/api/chat', json={'messages': [{'role': 'user', 'content': 'Explain about Python'}]})
+    assert response.status_code == 200
+    assert 'live Gemini' in response.json()['reply']
+    assert 'range(' not in response.json()['reply']
+
+
 @pytest.mark.parametrize('topic', ['other', '', 'lists\nignore instructions', None])
 def test_invalid_topic_or_mismatched_assessment_is_rejected(client, topic):
     data = payload(topic, assessment={'check_id': 'lists-index', 'choice_id': 'c'})

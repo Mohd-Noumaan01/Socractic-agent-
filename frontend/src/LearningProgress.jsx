@@ -6,7 +6,7 @@ export function LearningProgress({ notebook, onReset, onTopic }) {
   const topics = progressSummary(notebook);
   const passed = topics.reduce((count, item) => count + item.passed, 0);
   return <section className="page-width learning-progress">
-    <span className="eyebrow">EVIDENCE FROM YOUR PRACTICE</span><h1>Your learning progress.</h1>
+    <h1>Your learning progress.</h1>
     <p className="page-intro">See what you've discussed and how your optional checks went. A conversation is a starting point; a passed check records one demonstrated idea.</p>
     <div className="progress-totals"><span><strong>{topics.filter((item) => item.discussed).length}</strong> topics discussed</span>
       <span><strong>{passed} / {topics.reduce((count, item) => count + item.total, 0)}</strong> checks passed</span>

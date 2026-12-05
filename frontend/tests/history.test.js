@@ -16,6 +16,7 @@ test('fresh history has one empty active chat', () => {
   const { notebook, warning, canPersist } = loadNotebook(() => memoryStorage());
   assert.equal(notebook.conversations.length, 1);
   assert.equal(notebook.activeId, notebook.conversations[0].id);
+  assert.equal(notebook.conversations[0].exerciseId, null);
   assert.equal(hasContent(notebook.conversations[0]), false);
   assert.equal(warning, '');
   assert.equal(canPersist, true);
@@ -46,6 +47,18 @@ test('new chats preserve unfinished drafts but do not accumulate blank conversat
   notebook = openChat(notebook, previousId);
   assert.equal(notebook.conversations.length, 1);
   assert.equal(notebook.activeId, previousId);
+});
+
+test('starting a new chat after a guided lesson clears the selected topic', () => {
+  const previous = updateActive(createNotebook('loops', 'medium'), { messages: exchange });
+  const notebook = startChat(previous);
+  const storage = memoryStorage();
+  saveNotebook(notebook, () => storage);
+  const restored = loadNotebook(() => storage).notebook;
+  const active = restored.conversations.find(({ id }) => id === restored.activeId);
+  assert.equal(active.exerciseId, null);
+  assert.equal(active.difficulty, 'medium');
+  assert.equal(openChat(restored, previous.activeId).conversations[0].exerciseId, 'loops');
 });
 
 test('deleting an inactive chat preserves the active draft', () => {

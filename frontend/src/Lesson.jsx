@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icon } from './Icons.jsx';
 
 const tokenPatterns = /(#.*$|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\b(?:for|in|def|return|if|else|while|None|True|False)\b|\b\d+(?:\.\d+)?\b)/g;
@@ -14,8 +14,19 @@ function PythonLine({ line }) {
 
 export function CodeBlock({ code, language = 'Python' }) {
   const [copyState, setCopyState] = useState(null);
+  const [overflow, setOverflow] = useState(false);
+  const viewport = useRef(null);
   const lines = code.split(/\r?\n/);
   const copyStatus = copyState?.code === code ? copyState.message : '';
+
+  useEffect(() => {
+    const element = viewport.current;
+    const measure = () => setOverflow(element.scrollWidth > element.clientWidth + 1);
+    const observer = new ResizeObserver(measure);
+    measure();
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [code]);
 
   async function copyCode() {
     try {
@@ -30,9 +41,10 @@ export function CodeBlock({ code, language = 'Python' }) {
     <figcaption><span className="code-language"><Icon name="code" size={16} />{language}</span>
       <button className="code-copy" type="button" onClick={copyCode}>Copy code</button>
     </figcaption>
-    <pre tabIndex={0} aria-label={language + ' code'}><code>{lines.map((line, index) =>
+    <pre ref={viewport} tabIndex={overflow ? 0 : undefined} aria-label={language + (overflow ? ' code, scroll horizontally to read long lines' : ' code')}><code>{lines.map((line, index) =>
       <span className="code-line" key={index}><span className="code-line-number" aria-hidden="true">{index + 1}</span><span>{language === 'Python' ? <PythonLine line={line} /> : line}</span>{index < lines.length - 1 ? '\n' : ''}</span>
     )}</code></pre>
+    {overflow && <p className="code-overflow"><Icon name="chevron" size={13} /> Scroll horizontally for long lines</p>}
     {copyStatus && <p className="copy-status" role="status">{copyStatus}</p>}
   </figure>;
 }
@@ -69,13 +81,15 @@ export function ExerciseReference({ exercise, children }) {
   </div>;
 }
 
-export function TranscriptTurn({ role, content, hint = false, pending = false, fresh = false }) {
+export function TranscriptTurn({ role, content, hint = 0, hintRequest = false, state, fresh = false, children }) {
   const tutor = role === 'assistant';
-  const classes = ['message', 'message-' + role, hint && 'message-hint', pending && 'message-pending', fresh && 'message-fresh'].filter(Boolean);
+  const classes = ['message', 'message-' + role, hint && 'message-hint', hintRequest && 'message-hint-request',
+    state && 'message-' + state, fresh && 'message-fresh'].filter(Boolean);
   return <li className={classes.join(' ')}>
     <div className="message-name"><span className="turn-icon"><Icon name={hint ? 'bulb' : tutor ? 'chat' : 'code'} size={16} /></span>
-      <strong>{tutor ? 'Socratic tutor' : 'You'}</strong>{hint && <span className="turn-hint">Hint</span>}
+      <strong>{tutor ? 'Socratic tutor' : 'You'}</strong>{hint > 0 && <span className="turn-hint">Hint {hint}</span>}
     </div>
     <MessageContent content={content} />
+    {children}
   </li>;
 }

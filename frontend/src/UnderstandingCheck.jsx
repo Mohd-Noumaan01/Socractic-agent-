@@ -53,7 +53,7 @@ export function UnderstandingCheck({ topic, chatId, passedIds, onResult, onClose
   }
 
   return <section className="understanding-panel" aria-labelledby="check-heading">
-    <div className="check-header"><div><span className="eyebrow">OPTIONAL PRACTICE</span><h2 id="check-heading">Check your understanding</h2></div>
+    <div className="check-header"><h2 id="check-heading">Check your understanding</h2>
       <button className="secondary-button" type="button" onClick={onClose}>Close check</button></div>
     <p className="check-note">A short check for practice. You can close it and continue chatting at any time.</p>
     {error && <p role="alert" className="check-error">{error}</p>}

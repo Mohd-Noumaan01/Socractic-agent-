@@ -28,7 +28,8 @@ export function isHintRequest(text) {
 }
 
 export function practiceReply(messages, difficulty = 'easy', topic = null) {
-  const exercise = exercises.find((item) => topic ? item.id === topic : matchesStarter(item, messages[0].content)) || exercises[0];
+  const exercise = exercises.find((item) => topic ? item.id === topic : matchesStarter(item, messages[0].content));
+  if (!exercise) return 'Open-ended Python questions need a live Gemini connection. You can keep this chat and try again in live mode, or browse Python topics for a guided practice exercise.';
   const responses = lessonResponses(exercise, difficulty);
   const answer = normalize(messages.at(-1).content);
   if (stuck.has(answer)) {

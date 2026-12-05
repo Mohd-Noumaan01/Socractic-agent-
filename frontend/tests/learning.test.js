@@ -18,6 +18,12 @@ test('original demo remains unchanged in mock mode', () => {
   }
 });
 
+test('an open question in mock mode explains the live tutor requirement', () => {
+  const [, reply] = ask([], 'Explain about Python');
+  assert.match(reply, /live Gemini/);
+  assert.doesNotMatch(reply, /range\(/);
+});
+
 for (const exercise of exercises) {
   test(`${exercise.topic}: opening, progressive hints, retry, and reset`, () => {
     let [history, reply] = ask([], exercise.starter);

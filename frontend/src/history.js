@@ -5,7 +5,7 @@ import { emptyLearning, restoreLearning, restoreTeaching, restoreAssessment } fr
 export const HISTORY_KEY = 'socratic-tutor.history.v1';
 const topics = new Set(exercises.map(({ id }) => id));
 
-export function createChat(exerciseId = exercises[0].id, difficulty = 'easy') {
+export function createChat(exerciseId = null, difficulty = 'easy') {
   return { id: crypto.randomUUID(), exerciseId, difficulty, title: '', teaching: null, lastAssessment: null,
     messages: [], draft: '', updatedAt: Date.now() };
 }
@@ -43,7 +43,8 @@ export function deleteChat(notebook, id) {
 }
 
 export function chatTitle(chat) {
-  return chat.title || (chat.messages[0]?.content || `${exercises.find(({ id }) => id === chat.exerciseId).topic} draft`).slice(0, 64);
+  const topic = exercises.find(({ id }) => id === chat.exerciseId)?.topic;
+  return chat.title || (chat.messages[0]?.content || (topic ? `${topic} draft` : 'Python draft')).slice(0, 64);
 }
 
 export function renameChat(notebook, id, title) {
@@ -53,7 +54,7 @@ export function renameChat(notebook, id, title) {
 }
 
 export function exportConversation(chat) {
-  const topic = exercises.find(({ id }) => id === chat.exerciseId).topic;
+  const topic = exercises.find(({ id }) => id === chat.exerciseId)?.topic ?? 'Open Python chat';
   const title = chatTitle(chat).replace(/[\r\n]/g, ' ');
   const content = [`# ${title}`, `Topic: ${topic}`, `Response level: ${chat.difficulty}`, '',
     ...chat.messages.flatMap(({ role, content }) => [`## ${role === 'user' ? 'Student' : 'Tutor'}`, '', content, '']),
@@ -63,7 +64,7 @@ export function exportConversation(chat) {
 }
 
 function validChat(chat) {
-  return chat && typeof chat.id === 'string' && chat.id.length > 0 && topics.has(chat.exerciseId)
+  return chat && typeof chat.id === 'string' && chat.id.length > 0 && (chat.exerciseId === null || topics.has(chat.exerciseId))
     && (chat.difficulty === undefined || isDifficulty(chat.difficulty))
     && typeof chat.draft === 'string' && Number.isFinite(chat.updatedAt) && chat.updatedAt >= 0
     && Array.isArray(chat.messages) && chat.messages.length % 2 === 0
